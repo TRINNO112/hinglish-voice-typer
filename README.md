@@ -6,12 +6,15 @@
 
 ## 🔍 Why Normal Voice Typing Fails on Hinglish
 
-If you've tried typing Hinglish on a PC, you've probably faced these exact frustrations:
+If you have tried typing Hinglish on a PC, you have faced these exact frustrations:
+
 1. **Windows Voice Typing (`Win + H`) in English:**  
    Tries to force Hindi phonetic sounds into English dictionary words.  
-   *You say:* "Bhai kal milte hain" $\to$ *It types:* "Bye call meal tea hi" (complete gibberish).
+   *You say:* "Bhai kal milte hain" $\to$ *It types:* "Bye call meal tea hi" (gibberish).
+
 2. **Voice Typing in Hindi:**  
    Forces everything into Devanagari script (e.g. "भाई कल मिलते हैं"). Great for formal Hindi documents, but unusable for casual chats, code comments, and prompts where people type in Romanized script.
+
 3. **Voice Translators:**  
    Translate the meaning into English ("Brother let's meet tomorrow") instead of giving you what you actually spoke.
 
@@ -19,7 +22,7 @@ If you've tried typing Hinglish on a PC, you've probably faced these exact frust
 
 ## 💡 How BoloHinglish Solves It
 
-```
+```text
 [ Your Voice: "Bhai kal milte hain kaam khatam ho gaya" ]
                      │
                      ▼
@@ -30,9 +33,10 @@ If you've tried typing Hinglish on a PC, you've probably faced these exact frust
   • High-frequency colloquial dictionary (bhai, kal, milte, hain, kaam, etc.)
   • Phonetic Devanagari-to-Latin rule mapper with schwa-deletion
   • English word preservation (code-switching)
+  • Custom user slang & vocabulary overrides
                      │
                      ▼
-[ Output: "Bhai kal milte hain kaam khatam ho gaya" ]
+[ Output: "bhai kal milte hain kaam khatam ho gaya" ]
                      │
                      ▼
 [ Auto-Copied to Clipboard 📋 ]
@@ -40,19 +44,51 @@ If you've tried typing Hinglish on a PC, you've probably faced these exact frust
 
 ---
 
-## 🚀 How to Run
+## ⚡ Global CLI Launcher (`bolo` / `hinglish`)
 
-1. Open `d:\Trinno\hinglish-voice-typer\index.html` directly in **Google Chrome** or **Microsoft Edge**.
-2. Click the **Microphone** button (or tap **Spacebar**).
-3. Allow microphone permission when prompted.
-4. Speak normally in Hindi or Hinglish.
-5. Watch the Romanized Hinglish stream appear in real-time.
-6. The text is automatically copied to your clipboard on silence (or click **Copy Hinglish**), and paste (`Ctrl + V`) anywhere!
+You can launch BoloHinglish from anywhere in Windows (Command Prompt, PowerShell, or `Win + R` $\to$ `cmd`):
+
+```bash
+# Launch app & dev server in default browser
+bolo
+
+# Equivalent alias
+hinglish
+
+# Check dev server status
+bolo status
+
+# View CLI options
+bolo help
+```
 
 ---
 
-## 📁 File Structure
+## 🚀 Development & Local Run
 
-- `index.html`: Neo-brutalist / cyberpunk web UI with mic visualizer and dual-stream views.
-- `transliterate.js`: Fast phonetic transliteration engine with colloquial Hindi dictionary.
-- `app.js`: Web Speech API continuous recognition stream, Web Audio sound effects, and auto-copy pipeline.
+To run or build the React + Vite application:
+
+```bash
+# Install dependencies
+npm install
+
+# Start Vite development server (port 5178)
+npm run dev
+
+# Build production bundle
+npm run build
+
+# Run transliteration smoke test
+node test-transliterate.js
+```
+
+---
+
+## ⌨️ Shortcuts & Features
+
+- **Spacebar**: Tap Spacebar anywhere (when not actively typing inside a text box) to instantly start or stop the mic.
+- **Auto-Copy on Silence**: Dictate your sentence and pause for 1.2s; the Romanized Hinglish is automatically copied to your clipboard with an acoustic chime.
+- **Dual Stream View**: View the primary Romanized output alongside the raw Devanagari acoustic stream.
+- **Compact Floating Bar**: Switch to low-profile bar view designed for multitasking alongside WhatsApp Web, Discord, Cursor/VS Code, or ChatGPT.
+- **Custom Slang & Dictionary Manager**: Define your own custom phonetic rules for personal names, gamer tags, or specific slang.
+- **Utterance History**: View, search, and 1-tap re-copy or append previous voice dictations.
