@@ -19,6 +19,7 @@ export function useHinglishSpeech({
 
   const recognitionRef = useRef(null);
   const isListeningRef = useRef(false);
+  const restartTimerRef = useRef(null);
   const silenceTimerRef = useRef(null);
   const customVocabRef = useRef(customVocab);
   const autoCopyRef = useRef(autoCopy);
@@ -52,34 +53,40 @@ export function useHinglishSpeech({
 
     recognition.onstart = () => {
       setIsListening(true);
-      isListeningRef.current = true;
       setErrorStatus('');
-      if (soundEnabledRef.current) playStartSound();
+      // NOTE: Do NOT play start sound here, because internal engine auto-reconnects trigger onstart repeatedly!
     };
 
     recognition.onend = () => {
+      // If user intentionally wants continuous listening, reconnect gently with a debounce buffer
       if (isListeningRef.current) {
-        try {
-          recognition.start();
-          return;
-        } catch (e) {}
+        if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = setTimeout(() => {
+          if (isListeningRef.current) {
+            try {
+              recognition.start();
+            } catch (e) {}
+          }
+        }, 200);
+        return;
       }
       setIsListening(false);
-      isListeningRef.current = false;
     };
 
     recognition.onerror = (event) => {
+      // Ignorable events during speech / typing
+      if (event.error === 'no-speech' || event.error === 'aborted') {
+        return;
+      }
       console.warn('SpeechRecognition error:', event.error);
-      if (event.error === 'no-speech') {
-        // Normal silence
-      } else if (event.error === 'not-allowed') {
-        setErrorStatus('Microphone access denied. Please allow microphone permissions.');
-        setIsListening(false);
+      if (event.error === 'not-allowed') {
+        setErrorStatus('Microphone access denied. Please allow microphone permissions in your browser.');
         isListeningRef.current = false;
+        setIsListening(false);
       } else if (event.error === 'network') {
-        setErrorStatus('Speech recognition network error. Please check your internet connection.');
+        setErrorStatus('Speech recognition network error. Reconnecting...');
       } else {
-        setErrorStatus(`Speech error: ${event.error}`);
+        setErrorStatus(`Speech notice: ${event.error}`);
       }
     };
 
@@ -107,13 +114,12 @@ export function useHinglishSpeech({
               const updated = prev ? `${prev} ${romanized}` : romanized;
               finalHinglishRef.current = updated;
 
-              // Auto-copy on silence trigger
+              // Auto-copy on silence trigger (silent, no annoying chime loops)
               if (autoCopyRef.current) {
                 if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
                 silenceTimerRef.current = setTimeout(() => {
                   if (updated.trim()) {
                     navigator.clipboard.writeText(updated.trim()).then(() => {
-                      if (soundEnabledRef.current) playCopySound();
                       onAutoCopyRef.current(updated.trim());
                       onAddHistoryRef.current(updated.trim());
                     }).catch(console.error);
@@ -141,6 +147,7 @@ export function useHinglishSpeech({
     recognitionRef.current = recognition;
 
     return () => {
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (recognitionRef.current) {
         try {
@@ -153,8 +160,10 @@ export function useHinglishSpeech({
   const startListening = useCallback(() => {
     if (!recognitionRef.current) return;
     setErrorStatus('');
+    isListeningRef.current = true;
+    setIsListening(true);
+    if (soundEnabledRef.current) playStartSound();
     try {
-      isListeningRef.current = true;
       recognitionRef.current.start();
     } catch (e) {}
   }, []);
@@ -162,11 +171,12 @@ export function useHinglishSpeech({
   const stopListening = useCallback(() => {
     if (!recognitionRef.current) return;
     isListeningRef.current = false;
+    setIsListening(false);
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    if (soundEnabledRef.current) playStopSound();
     try {
       recognitionRef.current.stop();
     } catch (e) {}
-    setIsListening(false);
-    if (soundEnabledRef.current) playStopSound();
   }, []);
 
   const toggleListening = useCallback(() => {
