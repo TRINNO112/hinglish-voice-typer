@@ -2,8 +2,11 @@
  * ⚡ BoloHinglish Phonetic & Colloquial Transliteration Engine
  * Converts Devanagari ASR speech output directly into natural, colloquial Romanized Hinglish.
  */
+import LEXICON_5000 from './lexicon-5000.js';
+
 // 1. High-Frequency Colloquial Dictionary (Direct exact word match overrides)
 export const DEFAULT_HINGLISH_DICTIONARY = {
+  ...LEXICON_5000,
   // Pronouns & Common Connectors
   'मैं': 'main', 'हम': 'hum', 'तुम': 'tum', 'आप': 'aap', 'वह': 'woh', 'वे': 'woh',
   'यह': 'yeh', 'ये': 'yeh', 'वो': 'woh', 'इस': 'is', 'उस': 'us', 'इन': 'in', 'उन': 'un',

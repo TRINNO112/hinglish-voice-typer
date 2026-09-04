@@ -64,15 +64,33 @@ export function Header({
             {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
 
-          {/* Compact / Mini Bar Mode toggle */}
+          {/* Compact / Mini Bar Mode toggle (Win+H style popup dialog) */}
           <button
-            onClick={() => setIsCompact(!isCompact)}
+            onClick={() => {
+              if (!isCompact) {
+                const w = 720;
+                const h = 160;
+                const left = Math.round((window.screen.width - w) / 2);
+                const top = 35;
+                const popup = window.open(
+                  `${window.location.origin}/?compact=true`,
+                  'BoloHinglishMini',
+                  `popup=yes,width=${w},height=${h},top=${top},left=${left},toolbar=no,menubar=no,status=no,resizable=yes`
+                );
+                if (popup) {
+                  popup.focus();
+                  return;
+                }
+              }
+              setIsCompact(!isCompact);
+            }}
             className="icon-btn highlight"
-            title={isCompact ? 'Full App View' : 'Compact Floating Bar View'}
+            title={isCompact ? 'Full App View' : 'Launch Win+H Style Floating Mini Bar'}
           >
             {isCompact ? <Maximize2 size={16} /> : <Minimize2 size={16} />}
-            <span className="btn-label-text">{isCompact ? 'Full' : 'Compact'}</span>
+            <span className="btn-label-text">{isCompact ? 'Full' : 'Mini Bar'}</span>
           </button>
+
         </div>
       </div>
     </header>
