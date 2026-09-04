@@ -77,14 +77,16 @@ export function App() {
     localStorage.setItem('bolo_sound', JSON.stringify(soundEnabled));
   }, [soundEnabled]);
 
-  // Mini Window Auto-resize & Styling
+  // Mini Window Auto-resize & Styling (Win+H Voice Typing Pill)
   useEffect(() => {
     if (isCompact) {
+      document.title = 'BoloHinglish Voice Typing (Win+H)';
       document.body.classList.add('compact-viewport');
       try {
-        window.resizeTo(720, 160);
+        window.resizeTo(520, 78);
       } catch (e) {}
     } else {
+      document.title = 'BoloHinglish - Voice Typer Studio';
       document.body.classList.remove('compact-viewport');
     }
   }, [isCompact]);

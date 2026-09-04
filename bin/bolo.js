@@ -64,10 +64,10 @@ function openBrowser(url, isMini = false) {
     if (isMini) {
       // Launch as dedicated Win+H style top-docked floating dialog box
       const psScript = path.join(ROOT_DIR, 'scripts', 'launch-mini.ps1');
-      startCmd = `powershell -ExecutionPolicy Bypass -File "${psScript}" || start msedge --app="${targetUrl}" --window-size=720,160 --window-position=360,50 || start ${targetUrl}`;
+      startCmd = `powershell -ExecutionPolicy Bypass -File "${psScript}"`;
     } else {
-      // Launch in clean standalone desktop window mode
-      startCmd = `start msedge --app="${targetUrl}" || start chrome --app="${targetUrl}" || start ${targetUrl}`;
+      // Launch in clean standalone desktop window mode (isolated from normal browser tabs)
+      startCmd = `start msedge --user-data-dir="%LOCALAPPDATA%\\BoloHinglish\\studio-profile" --app="${targetUrl}" || start chrome --app="${targetUrl}" || start ${targetUrl}`;
     }
   } else if (process.platform === 'darwin') {
     startCmd = `open "${targetUrl}"`;

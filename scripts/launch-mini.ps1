@@ -1,24 +1,24 @@
 # scripts/launch-mini.ps1
-# Launches BoloHinglish as a true floating dialog box docked at top of screen (Win+H style)
+# Launches BoloHinglish as an isolated native-like floating application dialog (Windows 11 Win+H Voice Typing style)
+# Stays docked at top of screen and pinned on top of all windows (HWND_TOPMOST)
 
-$port = 5178
-$url = "http://localhost:$port?compact=true"
+param(
+    [int]$port = 5178
+)
 
-# Launch Edge or Chrome in app mode
+$url = "http://localhost:$port/?compact=true"
+$userDataDir = "$env:LOCALAPPDATA\BoloHinglish\mini-profile"
+
+if (-not (Test-Path $userDataDir)) {
+    New-Item -ItemType Directory -Path $userDataDir -Force | Out-Null
+}
+
 $edgePath = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 if (-not (Test-Path $edgePath)) {
     $edgePath = "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
 }
 
-if (Test-Path $edgePath) {
-    Start-Process -FilePath $edgePath -ArgumentList "--app=`"$url`"", "--window-size=720,160", "--window-position=400,30"
-} else {
-    Start-Process "chrome" -ArgumentList "--app=`"$url`"", "--window-size=720,160", "--window-position=400,30" -ErrorAction SilentlyContinue
-}
-
-# Give the window a moment to render
-Start-Sleep -Milliseconds 800
-
+# Win32 definitions for finding window and pinning TOPMOST
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -50,7 +50,7 @@ public class Win32Window {
             string title = sb.ToString();
             if (title.Contains("BoloHinglish") || title.Contains("Bolo")) {
                 found = hWnd;
-                return false; // Stop enumeration
+                return false;
             }
             return true;
         }, IntPtr.Zero);
@@ -59,29 +59,48 @@ public class Win32Window {
 }
 "@
 
+$screenWidth = [Win32Window]::GetSystemMetrics(0) # SM_CXSCREEN
+if ($screenWidth -le 0) { $screenWidth = 1920 }
+
+$dialogWidth = 520
+$dialogHeight = 78
+$posX = [int](($screenWidth - $dialogWidth) / 2)
+$posY = 24
+
+$appArgs = @(
+    "--user-data-dir=`"$userDataDir`"",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--app=`"$url`"",
+    "--window-size=$dialogWidth,$dialogHeight",
+    "--window-position=$posX,$posY"
+)
+
+if (Test-Path $edgePath) {
+    Start-Process -FilePath $edgePath -ArgumentList $appArgs
+} else {
+    Start-Process "chrome" -ArgumentList $appArgs -ErrorAction SilentlyContinue
+}
+
+# Allow Chromium a brief moment to initialize the isolated window
+Start-Sleep -Milliseconds 900
+
 $hWnd = [IntPtr]::Zero
-for ($i = 0; $i -lt 6; $i++) {
+for ($i = 0; $i -lt 8; $i++) {
     $hWnd = [Win32Window]::FindBoloWindow()
     if ($hWnd -ne [IntPtr]::Zero) { break }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 400
 }
 
 if ($hWnd -ne [IntPtr]::Zero) {
     # 9 = SW_RESTORE (Forces window out of maximized state)
     [Win32Window]::ShowWindow($hWnd, 9)
 
-    $screenWidth = [Win32Window]::GetSystemMetrics(0) # SM_CXSCREEN
-    $dialogWidth = 720
-    $dialogHeight = 160
-    $posX = [int](($screenWidth - $dialogWidth) / 2)
-    $posY = 35
-
-    # HWND_TOPMOST = -1 (Keeps the mini dictation bar floating on top of all apps like Win+H!)
+    # HWND_TOPMOST = -1 (Pins the floating voice bar permanently above all applications)
     # SWP_SHOWWINDOW = 0x0040
     $HWND_TOPMOST = [IntPtr](-1)
     [Win32Window]::SetWindowPos($hWnd, $HWND_TOPMOST, $posX, $posY, $dialogWidth, $dialogHeight, 0x0040)
-    Write-Host "[SUCCESS] BoloHinglish Mini Dialog Box floating on top (Win+H style)!" -ForegroundColor Green
+    Write-Host "[SUCCESS] BoloHinglish Voice Typing Bar (Win+H style) is floating on top!" -ForegroundColor Green
 } else {
-    Write-Host "[INFO] BoloHinglish window launched." -ForegroundColor Cyan
+    Write-Host "[INFO] BoloHinglish mini window launched." -ForegroundColor Cyan
 }
-

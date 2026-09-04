@@ -255,7 +255,18 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'बिल': 'bill', 'कैश': 'cash', 'कार्ड': 'card', 'पेमेंट': 'payment',
   'गेम': 'game', 'म्यूजिक': 'music', 'वीडियो': 'video', 'मूवी': 'movie',
   'फोटो': 'photo', 'पिक': 'pic', 'पोस्ट': 'post', 'स्टोरी': 'story', 'चैट': 'chat',
-  'ग्रुप': 'group', 'ऑडियो': 'audio', 'वॉइस': 'voice', 'नोट': 'note'
+  'ग्रुप': 'group', 'ऑडियो': 'audio', 'वॉइस': 'voice', 'नोट': 'note',
+
+  // Keyboard Shortcuts & Windows Keys
+  'एच': 'H', 'एज': 'edge', 'विंडोज': 'Windows', 'विंडो': 'Window',
+  'कंट्रोल': 'Ctrl', 'ऑल्ट': 'Alt', 'शिफ्ट': 'Shift', 'स्पेस': 'Space',
+  'एंटर': 'Enter', 'बैकस्पेस': 'Backspace', 'डिलीट': 'Delete', 'एस्केप': 'Esc', 'मिनी': 'mini',
+
+  // Spoken English Alphabet Letters
+  'ए': 'A', 'बी': 'B', 'सी': 'C', 'डी': 'D', 'ई': 'E', 'एफ': 'F',
+  'जी': 'G', 'आई': 'I', 'जे': 'J', 'के': 'K', 'एल': 'L', 'एम': 'M',
+  'एन': 'N', 'ओ': 'O', 'पी': 'P', 'क्यू': 'Q', 'आर': 'R', 'एस': 'S',
+  'टी': 'T', 'यू': 'U', 'वी': 'V', 'डब्ल्यू': 'W', 'एक्स': 'X', 'वाई': 'Y', 'जेड': 'Z'
 };
 
 // 2. Character-level Phonetic Mapping Tables
@@ -348,14 +359,33 @@ export function transliterateDevanagariWord(word, customDict = {}) {
   return result;
 }
 
+const SHORTCUT_PHRASES = [
+  // Win + H Voice Typing Shortcut variants spoken in Hindi
+  { pattern: /(?:विंडोज|विंडो)\s*(?:\+|\s*प्लस\s*)?\s*(?:एच|एज|h)(?=$|[\s.,!?;:])/gi, replace: 'Windows+H' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एच|एज|h)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+H' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:बी|b)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+Alt+B' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:सी|c)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+C' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:वी|v)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+V' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एक्स|x)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+X' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:ए|a)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+A' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:जेड|z)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+Z' },
+  { pattern: /ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:एफ\s*४|एफ\s*4|एफ\s*चार)(?=$|[\s.,!?;:])/gi, replace: 'Alt+F4' },
+  { pattern: /ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:टैब|tab)(?=$|[\s.,!?;:])/gi, replace: 'Alt+Tab' },
+];
+
 /**
  * Full Sentence Transliteration with code-switching preservation
  */
 export function devanagariToHinglish(text, customDict = {}) {
   if (!text) return '';
 
+  let normalized = text;
+  for (const { pattern, replace } of SHORTCUT_PHRASES) {
+    normalized = normalized.replace(pattern, replace);
+  }
+
   // Split into tokens preserving whitespaces and punctuations
-  const tokens = text.split(/(\s+|[.,!?;:])/);
+  const tokens = normalized.split(/(\s+|[.,!?;:])/);
 
   return tokens.map(token => {
     if (!token || /^\s+$/.test(token) || /^[.,!?;:]$/.test(token)) {

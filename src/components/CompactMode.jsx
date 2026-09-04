@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Copy, Check, Maximize2, Trash2, Zap, Edit3 } from 'lucide-react';
+import { Mic, Copy, Check, Maximize2, Trash2, Zap, Edit3, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export function CompactMode({
@@ -32,25 +32,33 @@ export function CompactMode({
         particleCount: 25,
         spread: 45,
         origin: { y: 0.5 },
-        colors: ['#db2777', '#2563eb', '#16a34a']
+        colors: ['#0078d4', '#2563eb', '#16a34a']
       });
     } catch (e) {}
+  };
+
+  const handleClose = () => {
+    try {
+      window.close();
+    } catch (e) {}
+    if (onExpand) onExpand();
   };
 
   return (
     <div className="compact-bar-wrapper">
       <div className="compact-bar-inner win-h-pill">
         
-        {/* Win+H Style Compact Mic Button */}
+        {/* Win 11 Style Acrylic Accent Blue Mic Button */}
         <button
           onClick={onToggleListening}
           className={`compact-mic-btn ${isListening ? 'active' : ''}`}
           title={isListening ? 'Stop Listening (Spacebar)' : 'Start Listening (Spacebar)'}
+          id="winh-mic-button"
         >
-          <Mic size={18} className={isListening ? 'pulse-icon' : ''} />
+          <Mic size={17} className={isListening ? 'pulse-icon' : ''} />
         </button>
 
-        {/* Mini Audio Equalizer when Listening */}
+        {/* Mini Audio Equalizer Wave when Listening */}
         {isListening && (
           <div className="compact-audio-wave">
             <span className="mini-wave w1" />
@@ -72,7 +80,7 @@ export function CompactMode({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') setIsEditing(false);
               }}
-              placeholder="Edit Hinglish text..."
+              placeholder="Type or correct words..."
             />
           ) : currentText ? (
             <span className="stream-content" title="Double click to edit or fix words">
@@ -81,7 +89,7 @@ export function CompactMode({
             </span>
           ) : (
             <span className="stream-placeholder">
-              {isListening ? 'Bolo bhai...' : 'BoloHinglish Mini • Press Mic or Space to speak'}
+              {isListening ? 'Listening...' : 'Press Mic or Space to speak'}
             </span>
           )}
         </div>
@@ -111,7 +119,7 @@ export function CompactMode({
             className={`compact-action-btn ${copied ? 'copied' : ''}`}
             title="Copy Hinglish to Clipboard"
           >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
 
           {/* Clear button */}
@@ -121,7 +129,7 @@ export function CompactMode({
             className="compact-action-btn danger"
             title="Clear text"
           >
-            <Trash2 size={14} />
+            <Trash2 size={13} />
           </button>
 
           {/* Expand back to Full Studio */}
@@ -130,7 +138,16 @@ export function CompactMode({
             className="compact-action-btn expand"
             title="Expand to Full Studio View"
           >
-            <Maximize2 size={14} />
+            <Maximize2 size={13} />
+          </button>
+
+          {/* Close Window Button (Win+H style) */}
+          <button
+            onClick={handleClose}
+            className="compact-action-btn close-pill"
+            title="Close Voice Typing"
+          >
+            <X size={14} />
           </button>
         </div>
 
@@ -138,4 +155,3 @@ export function CompactMode({
     </div>
   );
 }
-

@@ -42,6 +42,14 @@ const testCases = [
   {
     input: 'मम्मी पापा भैया दीदी चाय खाना पानी खुश व्हाट्सएप गूगल ब्राउज़र',
     expectedKeywords: ['mummy', 'papa', 'bhaiya', 'didi', 'chai', 'khaana', 'paani', 'khush', 'whatsapp', 'google', 'browser']
+  },
+  {
+    input: 'विंडोज एच दबाओ और कंट्रोल ऑल्ट बी से बोलो मिनी बार खोलो',
+    expectedKeywords: ['windows+h', 'dabao', 'aur', 'ctrl+alt+b', 'se', 'bolo', 'mini', 'kholo']
+  },
+  {
+    input: 'खाना बनाओ और वह दरवाजा खोलेगी',
+    expectedKeywords: ['khaana', 'banao', 'darwaza', 'kholegi']
   }
 ];
 
