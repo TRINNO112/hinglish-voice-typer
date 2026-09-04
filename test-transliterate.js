@@ -1,4 +1,4 @@
-import { devanagariToHinglish, isBackspaceVoiceCommand, popLastWord } from './src/utils/transliterate.js';
+import { devanagariToHinglish, getWordAlignments, popLastWord } from './src/utils/transliterate.js';
 
 const testCases = [
   {
@@ -16,6 +16,11 @@ const testCases = [
   {
     input: 'काम खत्म हो गया',
     expectedKeywords: ['kaam', 'khatam', 'ho', 'gaya']
+  },
+  // Expanded Colloquial Words (including user's filhal case)
+  {
+    input: 'फिलहाल मुझे जाना है बिल्कुल ज़रूर कोशिश करेंगे',
+    expectedKeywords: ['filhal', 'mujhe', 'jaana', 'hai', 'bilkul', 'zaroor', 'koshish', 'karenge']
   },
   // English Loanwords in conversational Hinglish
   {
@@ -36,7 +41,7 @@ const testCases = [
   }
 ];
 
-console.log('--- Testing Devanagari to Hinglish Transliteration & English Loanwords ---');
+console.log('--- Testing Devanagari to Hinglish Transliteration & Colloquial Words ---');
 let passed = 0;
 
 for (const { input, expectedKeywords } of testCases) {
@@ -54,13 +59,15 @@ for (const { input, expectedKeywords } of testCases) {
   console.log('---');
 }
 
-// Test Voice Command Recognition
-console.log('Testing Voice Backspace Command Detection...');
-if (isBackspaceVoiceCommand('बैकस्पेस') && isBackspaceVoiceCommand('backspace') && isBackspaceVoiceCommand('delete')) {
-  console.log('✅ PASS (Voice backspace commands detected)');
+// Test Word Alignments for Automatic Learning Engine
+console.log('Testing Word Alignments for Auto-Learner...');
+const alignments = getWordAlignments('फिलहाल मैं व्यस्त हूँ');
+const hasFilhal = alignments.some(a => a.dev === 'फिलहाल' && a.hing === 'filhal');
+if (hasFilhal && alignments.length === 4) {
+  console.log('✅ PASS (Word alignments accurately mapped)');
   passed++;
 } else {
-  console.log('❌ FAIL (Voice backspace command detection failed)');
+  console.log('❌ FAIL (Word alignments failed)');
 }
 
 // Test popLastWord
@@ -80,3 +87,4 @@ if (passed === testCases.length + 2) {
 } else {
   process.exit(1);
 }
+

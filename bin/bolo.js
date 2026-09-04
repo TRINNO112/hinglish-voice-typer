@@ -63,7 +63,7 @@ function openBrowser(url, isMini = false) {
   if (process.platform === 'win32') {
     if (isMini) {
       // Launch as dedicated compact floating window
-      startCmd = `start msedge --app="${targetUrl}" --window-size=720,250 || start chrome --app="${targetUrl}" --window-size=720,250 || start ${targetUrl}`;
+      startCmd = `start msedge --app="${targetUrl}" --window-size=720,160 --window-position=360,50 || start chrome --app="${targetUrl}" --window-size=720,160 --window-position=360,50 || start ${targetUrl}`;
     } else {
       // Launch in clean standalone desktop window mode
       startCmd = `start msedge --app="${targetUrl}" || start chrome --app="${targetUrl}" || start ${targetUrl}`;

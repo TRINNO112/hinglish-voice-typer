@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Mic, Copy, Check, Maximize2, Trash2, Zap, ArrowUp, ArrowDown } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Mic, Copy, Check, Maximize2, Trash2, Zap, Edit3 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export function CompactMode({
@@ -7,14 +7,22 @@ export function CompactMode({
   onToggleListening,
   finalHinglish,
   interimHinglish,
+  onHinglishChange,
   onCopy,
   onClear,
   onExpand,
   copied,
   autoCopy
 }) {
-  const [positionTop, setPositionTop] = useState(true);
+  const [isEditing, setIsEditing] = useState(false);
+  const inputRef = useRef(null);
   const currentText = finalHinglish + (interimHinglish ? (finalHinglish ? ' ' : '') + interimHinglish : '');
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isEditing]);
 
   const handleCopy = () => {
     if (!currentText.trim()) return;
@@ -23,14 +31,14 @@ export function CompactMode({
       confetti({
         particleCount: 25,
         spread: 45,
-        origin: { y: positionTop ? 0.2 : 0.85 },
+        origin: { y: 0.5 },
         colors: ['#db2777', '#2563eb', '#16a34a']
       });
     } catch (e) {}
   };
 
   return (
-    <div className={`compact-bar-wrapper ${positionTop ? 'pos-top' : 'pos-bottom'}`}>
+    <div className="compact-bar-wrapper">
       <div className="compact-bar-inner win-h-pill">
         
         {/* Win+H Style Compact Mic Button */}
@@ -51,16 +59,29 @@ export function CompactMode({
           </div>
         )}
 
-        {/* Live Stream Text Display */}
-        <div className="compact-text-stream">
-          {currentText ? (
-            <span className="stream-content">
+        {/* Live Stream Text Display or Inline Editor */}
+        <div className="compact-text-stream" onDoubleClick={() => setIsEditing(true)}>
+          {isEditing ? (
+            <input
+              ref={inputRef}
+              type="text"
+              className="compact-inline-input"
+              value={finalHinglish}
+              onChange={(e) => onHinglishChange && onHinglishChange(e.target.value)}
+              onBlur={() => setIsEditing(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') setIsEditing(false);
+              }}
+              placeholder="Edit Hinglish text..."
+            />
+          ) : currentText ? (
+            <span className="stream-content" title="Double click to edit or fix words">
               {finalHinglish}
               {interimHinglish && <span className="stream-interim"> {interimHinglish}</span>}
             </span>
           ) : (
             <span className="stream-placeholder">
-              {isListening ? 'Bolo bhai...' : 'BoloHinglish Voice Bar • Press Mic or Space to speak'}
+              {isListening ? 'Bolo bhai...' : 'BoloHinglish Mini • Press Mic or Space to speak'}
             </span>
           )}
         </div>
@@ -68,10 +89,20 @@ export function CompactMode({
         {/* Action buttons */}
         <div className="compact-actions">
           {autoCopy && (
-            <span className="auto-copy-indicator" title="Auto-copy on 1.2s silence active">
+            <span className="auto-copy-indicator" title="Auto-copy on silence active">
               <Zap size={13} />
             </span>
           )}
+
+          {/* Quick Edit button */}
+          <button
+            onClick={() => setIsEditing(!isEditing)}
+            disabled={!finalHinglish.trim()}
+            className={`compact-action-btn ${isEditing ? 'active' : ''}`}
+            title="Edit text to auto-learn word corrections"
+          >
+            <Edit3 size={13} />
+          </button>
 
           {/* Copy button */}
           <button
@@ -93,15 +124,6 @@ export function CompactMode({
             <Trash2 size={14} />
           </button>
 
-          {/* Dock Position toggle (Top / Bottom) */}
-          <button
-            onClick={() => setPositionTop(!positionTop)}
-            className="compact-action-btn"
-            title={positionTop ? 'Move to Bottom' : 'Move to Top (Win+H style)'}
-          >
-            {positionTop ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
-          </button>
-
           {/* Expand back to Full Studio */}
           <button
             onClick={onExpand}
@@ -116,3 +138,4 @@ export function CompactMode({
     </div>
   );
 }
+

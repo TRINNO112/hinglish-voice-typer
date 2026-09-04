@@ -77,11 +77,23 @@ export function App() {
     localStorage.setItem('bolo_sound', JSON.stringify(soundEnabled));
   }, [soundEnabled]);
 
+  // Mini Window Auto-resize & Styling
+  useEffect(() => {
+    if (isCompact) {
+      document.body.classList.add('compact-viewport');
+      try {
+        window.resizeTo(720, 160);
+      } catch (e) {}
+    } else {
+      document.body.classList.remove('compact-viewport');
+    }
+  }, [isCompact]);
+
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage('');
-    }, 2400);
+    }, 2800);
   }, []);
 
   const addHistoryItem = useCallback((text) => {
@@ -103,6 +115,7 @@ export function App() {
     finalDevanagari,
     interimHinglish,
     interimDevanagari,
+    alignedTokens,
     supported,
     errorStatus,
     toggleListening,
@@ -120,6 +133,61 @@ export function App() {
       addHistoryItem(text);
     }
   });
+
+  // Zero-Friction Automatic Learning Engine
+  const autoLearnTimerRef = React.useRef(null);
+
+  const handleHinglishChange = useCallback((newText) => {
+    setFinalHinglish(newText);
+
+    if (autoLearnTimerRef.current) clearTimeout(autoLearnTimerRef.current);
+
+    // Debounce to allow user to finish typing their correction
+    autoLearnTimerRef.current = setTimeout(() => {
+      if (!alignedTokens || alignedTokens.length === 0) return;
+
+      const newWords = newText.trim().split(/\s+/).filter(Boolean);
+      const expectedWords = alignedTokens.map(t => t.hing);
+
+      // 1. Equal word count: 1-to-1 position check
+      if (newWords.length === expectedWords.length) {
+        for (let i = 0; i < newWords.length; i++) {
+          const expected = expectedWords[i].toLowerCase();
+          const actual = newWords[i].toLowerCase();
+          const token = alignedTokens[i];
+
+          if (expected !== actual && actual.length > 0 && /^[a-zA-Z]+$/.test(actual)) {
+            if (customVocab[token.dev] !== actual) {
+              setCustomVocab(prev => ({
+                ...prev,
+                [token.dev]: actual
+              }));
+              showToast(`⚡ Auto-Learned: "${token.dev}" ➔ "${actual}"!`);
+              break;
+            }
+          }
+        }
+      } else if (newWords.length > 0 && expectedWords.length > 0) {
+        // 2. Different length (user added/removed space): scan aligned tokens
+        for (let i = 0; i < Math.min(newWords.length, alignedTokens.length); i++) {
+          const actual = newWords[i].toLowerCase();
+          const expected = alignedTokens[i].hing.toLowerCase();
+          const token = alignedTokens[i];
+
+          if (expected !== actual && actual.length > 1 && /^[a-zA-Z]+$/.test(actual)) {
+            if (customVocab[token.dev] !== actual) {
+              setCustomVocab(prev => ({
+                ...prev,
+                [token.dev]: actual
+              }));
+              showToast(`⚡ Auto-Learned: "${token.dev}" ➔ "${actual}"!`);
+              break;
+            }
+          }
+        }
+      }
+    }, 850);
+  }, [alignedTokens, customVocab, setFinalHinglish, showToast]);
 
   const handleCopy = useCallback((text) => {
     if (!text) return;
@@ -167,7 +235,7 @@ export function App() {
   }, [toggleListening, historyOpen, vocabOpen]);
 
   return (
-    <div className="app-container theme-expressive">
+    <div className={`app-container theme-expressive ${isCompact ? 'compact-window' : ''}`}>
       {/* Compact Mode Float Bar */}
       {isCompact ? (
         <CompactMode
@@ -175,6 +243,7 @@ export function App() {
           onToggleListening={toggleListening}
           finalHinglish={finalHinglish}
           interimHinglish={interimHinglish}
+          onHinglishChange={handleHinglishChange}
           onCopy={handleCopy}
           onClear={handleClear}
           onExpand={() => setIsCompact(false)}
@@ -183,6 +252,7 @@ export function App() {
         />
       ) : (
         <div className="main-wrapper">
+
           {/* Header */}
           <Header
             isListening={isListening}
@@ -224,7 +294,7 @@ export function App() {
             interimHinglish={interimHinglish}
             finalDevanagari={finalDevanagari}
             interimDevanagari={interimDevanagari}
-            onHinglishChange={setFinalHinglish}
+            onHinglishChange={handleHinglishChange}
             onDevanagariChange={handleDevanagariChange}
             onTeachWord={(dev, hing) => {
               setTeachHindi(dev);

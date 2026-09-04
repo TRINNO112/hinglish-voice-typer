@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { devanagariToHinglish } from '../utils/transliterate';
+import { devanagariToHinglish, getWordAlignments } from '../utils/transliterate';
 import { playStartSound, playStopSound, playCopySound } from '../utils/audio';
 
 export function useHinglishSpeech({
@@ -14,6 +14,7 @@ export function useHinglishSpeech({
   const [finalDevanagari, setFinalDevanagari] = useState('');
   const [interimHinglish, setInterimHinglish] = useState('');
   const [interimDevanagari, setInterimDevanagari] = useState('');
+  const [alignedTokens, setAlignedTokens] = useState([]);
   const [supported, setSupported] = useState(true);
   const [errorStatus, setErrorStatus] = useState('');
 
@@ -110,6 +111,9 @@ export function useHinglishSpeech({
             });
 
             const romanized = devanagariToHinglish(cleanText, customVocabRef.current);
+            const tokenPairs = getWordAlignments(cleanText, customVocabRef.current);
+            setAlignedTokens(prev => [...prev, ...tokenPairs]);
+
             setFinalHinglish(prev => {
               const updated = prev ? `${prev} ${romanized}` : romanized;
               finalHinglishRef.current = updated;
@@ -175,7 +179,8 @@ export function useHinglishSpeech({
     if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
     if (soundEnabledRef.current) playStopSound();
     try {
-      recognitionRef.current.stop();
+      // Abort immediately terminates mic audio capture, dismissing the browser's red tab recording dot
+      recognitionRef.current.abort();
     } catch (e) {}
   }, []);
 
@@ -193,6 +198,7 @@ export function useHinglishSpeech({
     setFinalDevanagari('');
     setInterimHinglish('');
     setInterimDevanagari('');
+    setAlignedTokens([]);
     finalHinglishRef.current = '';
     finalDevanagariRef.current = '';
   }, []);
@@ -203,6 +209,7 @@ export function useHinglishSpeech({
     finalDevanagari,
     interimHinglish,
     interimDevanagari,
+    alignedTokens,
     supported,
     errorStatus,
     startListening,
@@ -210,6 +217,8 @@ export function useHinglishSpeech({
     toggleListening,
     clearAll,
     setFinalHinglish,
-    setFinalDevanagari
+    setFinalDevanagari,
+    setAlignedTokens
   };
 }
+

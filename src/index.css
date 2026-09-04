@@ -786,6 +786,58 @@ body {
   animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Dedicated Mini Window Styles (Zero empty black space) */
+body.compact-viewport {
+  overflow: hidden !important;
+  min-height: 100vh !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #090d16 !important;
+}
+
+.app-container.compact-window {
+  min-height: 100vh !important;
+  height: 100vh !important;
+  width: 100vw !important;
+  padding: 8px 14px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.compact-window .compact-bar-wrapper {
+  position: static !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  animation: none !important;
+}
+
+.compact-inline-input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1.5px solid var(--primary);
+  border-radius: 6px;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  padding: 4px 8px;
+}
+
+.compact-inline-input:focus {
+  border-color: #f472b6;
+  box-shadow: 0 0 10px rgba(219, 39, 119, 0.4);
+}
+
 @keyframes slideUp {
   from { transform: translateX(-50%) translateY(50px); opacity: 0; }
   to { transform: translateX(-50%) translateY(0); opacity: 1; }
@@ -836,6 +888,7 @@ body {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 13px;
+  cursor: text;
 }
 
 .stream-content {
@@ -880,6 +933,12 @@ body {
   border-color: #000;
 }
 
+.compact-action-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: #000;
+}
+
 .compact-action-btn.backspace:hover {
   background: var(--warning);
   color: #000;
@@ -905,6 +964,7 @@ body {
   display: flex;
   align-items: center;
 }
+
 
 /* Drawers & Modals */
 .drawer-overlay {
