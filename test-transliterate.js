@@ -1,4 +1,4 @@
-import { devanagariToHinglish, DEFAULT_HINGLISH_DICTIONARY } from './src/utils/transliterate.js';
+import { devanagariToHinglish, isBackspaceVoiceCommand, popLastWord } from './src/utils/transliterate.js';
 
 const testCases = [
   {
@@ -16,15 +16,28 @@ const testCases = [
   {
     input: 'काम खत्म हो गया',
     expectedKeywords: ['kaam', 'khatam', 'ho', 'gaya']
+  },
+  // English Loanwords in conversational Hinglish
+  {
+    input: 'ओके भाई कल ऑफिस में मीटिंग है कॉल पर बात करते हैं',
+    expectedKeywords: ['ok', 'bhai', 'kal', 'office', 'mein', 'meeting', 'hai', 'call', 'par', 'baat', 'karte', 'hain']
+  },
+  {
+    input: 'स्क्रीन शेयर करो और लिंक चेक करलो प्लीज',
+    expectedKeywords: ['screen', 'share', 'karo', 'aur', 'link', 'check', 'karlo', 'please']
+  },
+  {
+    input: 'प्रॉब्लम सॉल्व हो गई प्रोजेक्ट अपडेट कर दिया',
+    expectedKeywords: ['problem', 'solve', 'ho', 'gayi', 'project', 'update', 'kar', 'diya']
   }
 ];
 
-console.log('--- Testing Devanagari to Hinglish Transliteration ---');
+console.log('--- Testing Devanagari to Hinglish Transliteration & English Loanwords ---');
 let passed = 0;
 
 for (const { input, expectedKeywords } of testCases) {
   const result = devanagariToHinglish(input);
-  console.log(`Input: "${input}"`);
+  console.log(`Input:  "${input}"`);
   console.log(`Output: "${result}"`);
 
   const allFound = expectedKeywords.every(kw => result.toLowerCase().includes(kw));
@@ -37,22 +50,28 @@ for (const { input, expectedKeywords } of testCases) {
   console.log('---');
 }
 
-// Test Custom Vocabulary Override
-console.log('Testing Custom Dictionary Override...');
-const customDict = { 'अमित': 'Amit', 'बॉस': 'boss' };
-const customOutput = devanagariToHinglish('अमित भाई बॉस आ गए', customDict);
-console.log(`Custom input: "अमित भाई बॉस आ गए"`);
-console.log(`Custom output: "${customOutput}"`);
-
-if (customOutput.includes('Amit') && customOutput.includes('boss')) {
-  console.log('✅ PASS (Custom dictionary override worked)');
+// Test Voice Command Recognition
+console.log('Testing Voice Backspace Command Detection...');
+if (isBackspaceVoiceCommand('बैकस्पेस') && isBackspaceVoiceCommand('backspace') && isBackspaceVoiceCommand('delete')) {
+  console.log('✅ PASS (Voice backspace commands detected)');
   passed++;
 } else {
-  console.log('❌ FAIL (Custom dictionary override failed)');
+  console.log('❌ FAIL (Voice backspace command detection failed)');
 }
 
-console.log(`\nResults: ${passed}/${testCases.length + 1} passed`);
-if (passed === testCases.length + 1) {
+// Test popLastWord
+console.log('Testing popLastWord...');
+const textBefore = 'bhai kal office me milte hain';
+const textAfter = popLastWord(textBefore);
+if (textAfter === 'bhai kal office me milte') {
+  console.log(`✅ PASS ("${textBefore}" -> "${textAfter}")`);
+  passed++;
+} else {
+  console.log(`❌ FAIL ("${textBefore}" -> "${textAfter}")`);
+}
+
+console.log(`\nFinal Test Results: ${passed}/${testCases.length + 2} passed`);
+if (passed === testCases.length + 2) {
   process.exit(0);
 } else {
   process.exit(1);

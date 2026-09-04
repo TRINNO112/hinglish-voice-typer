@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Copy, Check, Trash2, ChevronDown, ChevronUp, Share2, Sparkles } from 'lucide-react';
+import { Copy, Check, Trash2, ChevronDown, ChevronUp, Delete } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export function OutputGrid({
@@ -8,12 +8,15 @@ export function OutputGrid({
   finalDevanagari,
   interimDevanagari,
   onHinglishChange,
+  onDevanagariChange,
+  onBackspaceWord,
   onCopy,
   onClear,
   copied
 }) {
   const [showDevanagari, setShowDevanagari] = useState(true);
   const hinglishTextareaRef = useRef(null);
+  const devanagariTextareaRef = useRef(null);
 
   const fullDisplayHinglish = finalHinglish + (interimHinglish ? (finalHinglish ? ' ' : '') + interimHinglish : '');
   const fullDisplayDevanagari = finalDevanagari + (interimDevanagari ? (finalDevanagari ? ' ' : '') + interimDevanagari : '');
@@ -23,7 +26,10 @@ export function OutputGrid({
     if (hinglishTextareaRef.current) {
       hinglishTextareaRef.current.scrollTop = hinglishTextareaRef.current.scrollHeight;
     }
-  }, [fullDisplayHinglish]);
+    if (devanagariTextareaRef.current) {
+      devanagariTextareaRef.current.scrollTop = devanagariTextareaRef.current.scrollHeight;
+    }
+  }, [fullDisplayHinglish, fullDisplayDevanagari]);
 
   const wordCount = fullDisplayHinglish.trim() ? fullDisplayHinglish.trim().split(/\s+/).length : 0;
   const charCount = fullDisplayHinglish.length;
@@ -33,10 +39,10 @@ export function OutputGrid({
     onCopy(fullDisplayHinglish.trim());
     try {
       confetti({
-        particleCount: 30,
-        spread: 45,
+        particleCount: 35,
+        spread: 55,
         origin: { y: 0.8 },
-        colors: ['#00e599', '#fdc800', '#00d8f6']
+        colors: ['#db2777', '#2563eb', '#16a34a', '#d97706']
       });
     } catch (e) {}
   };
@@ -64,7 +70,7 @@ export function OutputGrid({
               className="output-textarea hinglish-text"
               value={fullDisplayHinglish}
               onChange={(e) => onHinglishChange(e.target.value)}
-              placeholder="Bolo bhai... yahan Romanized Hinglish me realtime aayega! (e.g., 'Bhai kal 10 baje milte hain, kaam finish karna hai')"
+              placeholder="Bolo bhai... Romanized Hinglish yahan aayega! You can speak, type, or press Backspace freely."
               rows={6}
             />
           </div>
@@ -82,10 +88,20 @@ export function OutputGrid({
               </button>
 
               <button
+                onClick={onBackspaceWord}
+                disabled={!fullDisplayHinglish.trim() && !fullDisplayDevanagari.trim()}
+                className="action-btn btn-secondary backspace-btn"
+                title="Erase the last spoken/written word (⌫)"
+              >
+                <Delete size={15} />
+                <span>⌫ Backspace Word</span>
+              </button>
+
+              <button
                 onClick={onClear}
                 disabled={!fullDisplayHinglish && !fullDisplayDevanagari}
                 className="action-btn btn-danger"
-                title="Clear Output"
+                title="Clear All"
               >
                 <Trash2 size={16} />
                 <span>Clear</span>
@@ -96,21 +112,21 @@ export function OutputGrid({
               <button
                 onClick={() => setShowDevanagari(!showDevanagari)}
                 className="toggle-text-btn"
-                title="Toggle Raw Devanagari View"
+                title="Toggle Devanagari View"
               >
                 {showDevanagari ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                <span>{showDevanagari ? 'Hide Raw ASR' : 'Show Raw Devanagari'}</span>
+                <span>{showDevanagari ? 'Hide Devanagari' : 'Show Devanagari'}</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Raw Devanagari Recognition Stream Panel */}
+        {/* Editable Devanagari ASR Stream Panel */}
         {showDevanagari && (
           <div className="output-card devanagari-card">
             <div className="card-header">
               <div className="card-title-group">
-                <span className="card-tag secondary">Raw Devanagari ASR</span>
+                <span className="card-tag secondary">Devanagari ASR (Editable)</span>
                 <span className="card-subtag">hi-IN Acoustic Stream</span>
               </div>
               <div className="stats-group">
@@ -119,17 +135,31 @@ export function OutputGrid({
             </div>
 
             <div className="textarea-wrapper">
-              <div className="raw-stream-view">
-                {fullDisplayDevanagari ? (
-                  <p className="devanagari-content">{fullDisplayDevanagari}</p>
-                ) : (
-                  <p className="empty-placeholder">स्पीच इंजन द्वारा सुने गए मूल देवनागरी शब्द यहाँ दिखेंगे...</p>
-                )}
-              </div>
+              <textarea
+                ref={devanagariTextareaRef}
+                className="output-textarea devanagari-text"
+                value={fullDisplayDevanagari}
+                onChange={(e) => onDevanagariChange(e.target.value)}
+                placeholder="स्पीच इंजन द्वारा सुने गए मूल देवनागरी शब्द यहाँ दिखेंगे... आप यहाँ भी बैकस्पेस या एडिट कर सकते हैं!"
+                rows={6}
+              />
             </div>
 
-            <div className="card-footer-info">
-              <span>Acoustics: Google Hindi Neural / Edge SAPI</span>
+            <div className="card-actions">
+              <div className="action-left">
+                <button
+                  onClick={onBackspaceWord}
+                  disabled={!fullDisplayDevanagari.trim()}
+                  className="action-btn btn-secondary backspace-btn"
+                  title="Erase last word from Devanagari stream"
+                >
+                  <Delete size={15} />
+                  <span>⌫ Backspace</span>
+                </button>
+              </div>
+              <div className="card-footer-info">
+                <span>Google hi-IN Acoustic Engine</span>
+              </div>
             </div>
           </div>
         )}

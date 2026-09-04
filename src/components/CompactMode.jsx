@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, MicOff, Copy, Check, Maximize2, Trash2, Zap } from 'lucide-react';
+import { Mic, Copy, Check, Maximize2, Trash2, Zap, Delete } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export function CompactMode({
@@ -7,6 +7,7 @@ export function CompactMode({
   onToggleListening,
   finalHinglish,
   interimHinglish,
+  onBackspaceWord,
   onCopy,
   onClear,
   onExpand,
@@ -22,7 +23,8 @@ export function CompactMode({
       confetti({
         particleCount: 20,
         spread: 35,
-        origin: { y: 0.9 }
+        origin: { y: 0.9 },
+        colors: ['#db2777', '#2563eb', '#16a34a']
       });
     } catch (e) {}
   };
@@ -37,7 +39,7 @@ export function CompactMode({
           className={`compact-mic-btn ${isListening ? 'active' : ''}`}
           title={isListening ? 'Stop Listening (Spacebar)' : 'Start Listening (Spacebar)'}
         >
-          {isListening ? <Mic size={20} className="pulse-icon" /> : <Mic size={20} />}
+          <Mic size={20} className={isListening ? 'pulse-icon' : ''} />
           <span className="compact-mic-label">{isListening ? 'REC' : 'MIC'}</span>
         </button>
 
@@ -50,7 +52,7 @@ export function CompactMode({
             </span>
           ) : (
             <span className="stream-placeholder">
-              {isListening ? 'Bolo bhai...' : 'Press Mic or Spacebar to dictate in Hinglish...'}
+              {isListening ? 'Bolo bhai... (Say "backspace" to undo)' : 'Press Mic or Spacebar to dictate...'}
             </span>
           )}
         </div>
@@ -62,6 +64,15 @@ export function CompactMode({
               <Zap size={13} />
             </span>
           )}
+
+          <button
+            onClick={onBackspaceWord}
+            disabled={!currentText.trim()}
+            className="compact-action-btn backspace"
+            title="Backspace last word"
+          >
+            <Delete size={15} />
+          </button>
 
           <button
             onClick={handleCopy}

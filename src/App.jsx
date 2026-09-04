@@ -7,6 +7,7 @@ import { CompactMode } from './components/CompactMode';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { CustomVocabModal } from './components/CustomVocabModal';
 import { playCopySound, playClearSound } from './utils/audio';
+import { devanagariToHinglish } from './utils/transliterate';
 
 export function App() {
   // Persistence states
@@ -79,14 +80,13 @@ export function App() {
   const addHistoryItem = useCallback((text) => {
     if (!text || !text.trim()) return;
     setHistory(prev => {
-      // Don't duplicate if identical to most recent entry
       if (prev.length > 0 && prev[0].text === text.trim()) return prev;
       const newItem = {
         id: Date.now().toString(),
         text: text.trim(),
         timestamp: new Date().toISOString()
       };
-      return [newItem, ...prev.slice(0, 49)]; // keep last 50
+      return [newItem, ...prev.slice(0, 49)];
     });
   }, []);
 
@@ -100,7 +100,9 @@ export function App() {
     errorStatus,
     toggleListening,
     clearAll,
-    setFinalHinglish
+    backspaceLastWord,
+    setFinalHinglish,
+    setFinalDevanagari
   } = useHinglishSpeech({
     customVocab,
     autoCopy,
@@ -110,6 +112,9 @@ export function App() {
     },
     onAddHistory: (text) => {
       addHistoryItem(text);
+    },
+    onVoiceCommand: (cmdMsg) => {
+      showToast(cmdMsg);
     }
   });
 
@@ -137,6 +142,13 @@ export function App() {
     showToast('Inserted from history!');
   }, [setFinalHinglish, showToast]);
 
+  // Two-way synchronization when editing Devanagari directly
+  const handleDevanagariChange = useCallback((newDevText) => {
+    setFinalDevanagari(newDevText);
+    const transliterated = devanagariToHinglish(newDevText, customVocab);
+    setFinalHinglish(transliterated);
+  }, [customVocab, setFinalDevanagari, setFinalHinglish]);
+
   // Global spacebar shortcut to toggle mic
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -151,8 +163,10 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleListening, historyOpen, vocabOpen]);
 
+  const canBackspace = Boolean(finalHinglish.trim() || finalDevanagari.trim());
+
   return (
-    <div className="app-container">
+    <div className="app-container theme-expressive">
       {/* Compact Mode Float Bar */}
       {isCompact ? (
         <CompactMode
@@ -160,6 +174,7 @@ export function App() {
           onToggleListening={toggleListening}
           finalHinglish={finalHinglish}
           interimHinglish={interimHinglish}
+          onBackspaceWord={backspaceLastWord}
           onCopy={handleCopy}
           onClear={handleClear}
           onExpand={() => setIsCompact(false)}
@@ -201,6 +216,8 @@ export function App() {
             autoCopy={autoCopy}
             setAutoCopy={setAutoCopy}
             interimHinglish={interimHinglish}
+            onBackspaceWord={backspaceLastWord}
+            canBackspace={canBackspace}
           />
 
           {/* Dual Stream Output Grid */}
@@ -210,6 +227,8 @@ export function App() {
             finalDevanagari={finalDevanagari}
             interimDevanagari={interimDevanagari}
             onHinglishChange={setFinalHinglish}
+            onDevanagariChange={handleDevanagariChange}
+            onBackspaceWord={backspaceLastWord}
             onCopy={handleCopy}
             onClear={handleClear}
             copied={copied}
@@ -217,17 +236,17 @@ export function App() {
 
           {/* Explanatory Cards & Shortcuts */}
           <div className="tips-container">
-            <div className="tip-box">
-              <div className="tip-title">⚡ Instant Romanization</div>
+            <div className="tip-box highlight-box">
+              <div className="tip-title">⚡ 250+ English Loanwords Supported</div>
               <div>
-                Windows Voice Typing (<code>Win+H</code>) turns Hinglish into English gibberish. BoloHinglish listens in native <code>hi-IN</code> phonetics and transliterates directly into colloquial Romanized Latin script.
+                Common English words spoken in Hindi (*call, meeting, office, check, link, screen, code, problem, ok, bro, please, thanks*) are automatically preserved in clean Latin spelling!
               </div>
             </div>
 
             <div className="tip-box">
-              <div className="tip-title">🎯 Workflow Tips</div>
+              <div className="tip-title">⌫ Smart Voice & Button Backspace</div>
               <div>
-                Press <code>Spacebar</code> to speak. Stop talking for 1.2s and text is auto-copied to clipboard. Paste directly into WhatsApp Web, Discord, Cursor/VS Code, or ChatGPT!
+                Say <code>"Backspace"</code> or <code>"Hatao"</code> into the mic or click <strong>⌫ Backspace Word</strong> to erase the last word from both Hinglish and Devanagari in real-time.
               </div>
             </div>
           </div>

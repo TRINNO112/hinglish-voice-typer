@@ -50,20 +50,79 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'हाल': 'haal', 'चाल': 'chaal', 'साल': 'saal', 'रात': 'raat', 'हाथ': 'haath',
   'सब': 'sab', 'कुछ': 'kuch', 'कोई': 'koi', 'लोग': 'log', 'बंद': 'band',
   'चालू': 'chalu', 'शुरू': 'shuru', 'खत्म': 'khatam', 'पूरा': 'poora',
-  'प्लीज': 'please', 'थैंक्यू': 'thank you', 'सॉरी': 'sorry', 'नमस्ते': 'namaste',
-  'शुक्रिया': 'shukriya', 'धन्यवाद': 'dhanyawad', 'अलविदा': 'alvida',
-  'समझ': 'samajh', 'समझा': 'samjha', 'समझे': 'samjhe', 'समझो': 'samjho'
+  'प्लीज': 'please', 'थैंक्यू': 'thank you', 'थैंक्स': 'thanks', 'सॉरी': 'sorry',
+  'नमस्ते': 'namaste', 'शुक्रिया': 'shukriya', 'धन्यवाद': 'dhanyawad', 'अलविदा': 'alvida',
+  'समझ': 'samajh', 'समझा': 'samjha', 'समझे': 'samjhe', 'समझो': 'samjho',
+
+  // ⚡ 250+ Everyday English Loanwords spoken in conversational Hinglish
+  // Affirmation & Greetings
+  'ओके': 'ok', 'ओकेय': 'okay', 'ओक': 'ok', 'के': 'ke', 'क': 'k',
+  'हाय': 'hi', 'हेलो': 'hello', 'बाय': 'bye', 'टाटा': 'tata',
+  'यस': 'yes', 'नो': 'no', 'नाइस': 'nice', 'कूल': 'cool', 'सुपर': 'super',
+  'ग्रेट': 'great', 'परफेक्ट': 'perfect', 'ब्रो': 'bro', 'डूड': 'dude', 'गाइस': 'guys',
+
+  // Work, Tech & Communication
+  'ऑफिस': 'office', 'कॉल': 'call', 'मीटिंग': 'meeting', 'प्रोजेक्ट': 'project',
+  'प्रॉब्लम': 'problem', 'इश्यू': 'issue', 'सॉल्यूशन': 'solution', 'चेक': 'check',
+  'मैसेज': 'message', 'ईमेल': 'email', 'मेल': 'mail', 'सेंड': 'send', 'रिप्लाई': 'reply',
+  'लिंक': 'link', 'स्क्रीन': 'screen', 'शेयर': 'share', 'कोड': 'code', 'कोडिंग': 'coding',
+  'बग': 'bug', 'एरर': 'error', 'टेस्ट': 'test', 'टेस्टिंग': 'testing', 'फाइल': 'file',
+  'फोल्डर': 'folder', 'डेटा': 'data', 'सर्वर': 'server', 'क्लाउड': 'cloud',
+  'लैपटॉप': 'laptop', 'कंप्यूटर': 'computer', 'सिस्टम': 'system', 'इंटरनेट': 'internet',
+  'नेटवर्क': 'network', 'वाईफाई': 'wifi', 'ऑनलाइन': 'online', 'ऑफलाइन': 'offline',
+  'पासवर्ड': 'password', 'लॉगिन': 'login', 'साइनअप': 'signup', 'अकाउंट': 'account',
+  'आईडी': 'ID', 'नंबर': 'number', 'ऐप': 'app', 'वेबसाइट': 'website', 'पोर्टल': 'portal',
+  'डिप्लॉय': 'deploy', 'अपडेट': 'update', 'अपग्रेड': 'upgrade', 'डाउनलोड': 'download',
+  'अपलोड': 'upload', 'ब्रांच': 'branch', 'कमिट': 'commit', 'मर्ज': 'merge',
+
+  // Workflow Actions & Buttons
+  'स्टार्ट': 'start', 'स्टॉप': 'stop', 'वेट': 'wait', 'डन': 'done', 'रेडी': 'ready',
+  'क्लियर': 'clear', 'श्योर': 'sure', 'कैंसिल': 'cancel', 'कन्फर्म': 'confirm',
+  'सॉल्व': 'solve', 'फिक्स': 'fix',
+  'करलो': 'karlo', 'करले': 'karle', 'करली': 'karli',
+  'देखलो': 'dekhlo', 'सुनलो': 'sunlo', 'बोलदो': 'boldo', 'बतादो': 'batado',
+  'सेव': 'save', 'डिलीट': 'delete', 'रिमूव': 'remove', 'एडिट': 'edit',
+  'कॉपी': 'copy', 'पेस्ट': 'paste', 'सर्च': 'search', 'ओपन': 'open', 'क्लोज': 'close',
+  'व्यू': 'view', 'शो': 'show', 'हाईड': 'hide', 'नेक्स्ट': 'next', 'बैक': 'back',
+  'बैकस्पेस': 'backspace', 'अंडू': 'undo', 'रीडू': 'redo',
+
+  // People & Hierarchy
+  'बॉस': 'boss', 'क्लाइंट': 'client', 'टीम': 'team', 'लीड': 'lead', 'मैनेजर': 'manager',
+  'मेंबर': 'member', 'पार्टनर': 'partner', 'यूजर': 'user', 'कस्टमर': 'customer',
+  'फ्रेंड': 'friend', 'फैमिली': 'family',
+
+  // Status & Adjectives
+  'बिजी': 'busy', 'फ्री': 'free', 'लेट': 'late', 'फास्ट': 'fast', 'स्लो': 'slow',
+  'इंपॉर्टेंट': 'important', 'अर्जेंट': 'urgent', 'क्रिटिकल': 'critical',
+  'इजी': 'easy', 'हार्ड': 'hard', 'सिंपल': 'simple', 'कॉम्प्लेक्स': 'complex',
+  'राइट': 'right', 'रॉन्ग': 'wrong', 'ट्रू': 'true', 'फॉल्स': 'false',
+
+  // Conversational Fillers & Adverbs
+  'एक्चुअली': 'actually', 'बेसिकली': 'basically', 'ऑब्वियसली': 'obviously',
+  'डेफिनेटली': 'definitely', 'सीरियसली': 'seriously', 'लिटरली': 'literally',
+  'फाइनली': 'finally', 'पर्सनली': 'personally', 'जनरली': 'generally',
+  'शायद': 'shayad', 'हमेशा': 'hamesha', 'कभी': 'kabhi',
+
+  // Daily Life & Travel
+  'कार': 'car', 'बाइक': 'bike', 'ट्रैफिक': 'traffic', 'रोड': 'road', 'बस': 'bus',
+  'ट्रेन': 'train', 'फ्लाइट': 'flight', 'टिकट': 'ticket', 'होटल': 'hotel',
+  'बिल': 'bill', 'कैश': 'cash', 'कार्ड': 'card', 'पेमेंट': 'payment',
+  'गेम': 'game', 'म्यूजिक': 'music', 'वीडियो': 'video', 'मूवी': 'movie',
+  'फोटो': 'photo', 'पिक': 'pic', 'पोस्ट': 'post', 'स्टोरी': 'story', 'चैट': 'chat',
+  'ग्रुप': 'group', 'ऑडियो': 'audio', 'वॉइस': 'voice', 'नोट': 'note'
 };
 
 // 2. Character-level Phonetic Mapping Tables
 const VOWELS = {
   'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
-  'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au'
+  'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au',
+  'ऑ': 'o', 'ॲ': 'a'
 };
 
 const MATRAS = {
   'ा': 'a', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
-  'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au'
+  'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+  'ॉ': 'o', 'ॅ': 'e'
 };
 
 const CONSONANTS = {
@@ -164,3 +223,30 @@ export function devanagariToHinglish(text, customDict = {}) {
     return token;
   }).join('');
 }
+
+/**
+ * Detects if a spoken chunk is an edit/backspace voice command
+ */
+export function isBackspaceVoiceCommand(text) {
+  if (!text) return false;
+  const clean = text.trim().toLowerCase().replace(/[.,!?;:]/g, '');
+  const commands = [
+    'बैकस्पेस', 'बैक स्पेस', 'backspace',
+    'डिलीट', 'delete',
+    'हटाओ', 'काटो', 'काट दो',
+    'अंडू', 'undo', 'रिमूव'
+  ];
+  return commands.includes(clean);
+}
+
+/**
+ * Removes the last word/token from a sentence
+ */
+export function popLastWord(text) {
+  if (!text) return '';
+  const trimmed = text.trim();
+  const lastSpace = trimmed.lastIndexOf(' ');
+  if (lastSpace === -1) return '';
+  return trimmed.substring(0, lastSpace);
+}
+
