@@ -38,6 +38,10 @@ const testCases = [
   {
     input: 'उम्मीद करता हूँ इस बार यह ढंग से काम करेगा और कुछ इंग्लिश शब्द भी ट्राई करने चाहिए वेल मैं जानता था ऐसा ही कुछ होगा और देख सकते हैं आपकी क्या हो रहा है इसके साथ हवा बन चुका है',
     expectedKeywords: ['ummeed', 'karta', 'hoon', 'english', 'bhi', 'try', 'karne', 'chahiye', 'well', 'jaanta', 'hi', 'dekh', 'sakte', 'aapki', 'iske', 'hawa']
+  },
+  {
+    input: 'मम्मी पापा भैया दीदी चाय खाना पानी खुश व्हाट्सएप गूगल ब्राउज़र',
+    expectedKeywords: ['mummy', 'papa', 'bhaiya', 'didi', 'chai', 'khaana', 'paani', 'khush', 'whatsapp', 'google', 'browser']
   }
 ];
 

@@ -164,6 +164,89 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'एक्चुअली': 'actually', 'बेसिकली': 'basically', 'ऑब्वियसली': 'obviously',
   'डेफिनेटली': 'definitely', 'सीरियसली': 'seriously', 'लिटरली': 'literally',
   'फाइनली': 'finally', 'पर्सनली': 'personally', 'जनरली': 'generally',
+  // Family & Relationships
+  'मम्मी': 'mummy', 'पापा': 'papa', 'माता': 'mata', 'पिता': 'pita',
+  'भैया': 'bhaiya', 'दीदी': 'didi', 'बहन': 'behan', 'भाभी': 'bhabhi',
+  'चाचा': 'chacha', 'चाची': 'chachi', 'मामा': 'mama', 'मामी': 'mami',
+  'दादा': 'dada', 'दादी': 'dadi', 'नाना': 'nana', 'नानी': 'nani',
+  'बेटा': 'beta', 'बेटी': 'beti', 'बच्चा': 'baccha', 'बच्ची': 'bacchi', 'बच्चे': 'bacche',
+  'पति': 'pati', 'पत्नी': 'patni', 'सास': 'saas', 'ससुर': 'sasur',
+
+  // Food, Dining & Daily Life
+  'खाना': 'khaana', 'पानी': 'paani', 'चाय': 'chai', 'कॉफ़ी': 'coffee', 'कॉफी': 'coffee',
+  'दूध': 'doodh', 'रोटी': 'roti', 'चावल': 'chawal', 'दाल': 'daal', 'सब्जी': 'sabji', 'सब्ज़ी': 'sabzi',
+  'नाश्ता': 'nashta', 'लंच': 'lunch', 'डिनर': 'dinner', 'भूख': 'bhookh', 'प्यास': 'pyaas',
+  'मीठा': 'meetha', 'तीखा': 'teekha', 'नमक': 'namak', 'चीनी': 'cheeni',
+  'होटल': 'hotel', 'रेस्टोरेंट': 'restaurant', 'ऑर्डर': 'order',
+
+  // Places, Home & Everyday Objects
+  'दुकान': 'dukaan', 'बाजार': 'bazaar', 'मार्केट': 'market', 'स्टेशन': 'station',
+  'गली': 'gali', 'कमरा': 'kamra', 'दरवाजा': 'darwaza', 'दरवाज़ा': 'darwaza',
+  'खिड़की': 'khidki', 'दीवार': 'deewar', 'छत': 'chhat', 'जमीन': 'zameen', 'ज़मीन': 'zameen',
+  'कपड़ा': 'kapda', 'कपड़े': 'kapde', 'जूते': 'joote', 'चप्पल': 'chappal', 'बैग': 'bag',
+
+  // Emotions, Mind & Character
+  'उदास': 'udaas', 'रोना': 'rona', 'हंसना': 'hasna', 'हँसना': 'hasna', 'हंसी': 'hansi',
+  'मजाक': 'mazaak', 'मज़ाक': 'mazaak', 'मस्ती': 'masti', 'मजा': 'maza', 'मज़ा': 'maza', 'मजे': 'maze', 'मज़े': 'maze',
+  'डर': 'dar', 'चिंता': 'chinta', 'शांति': 'shanti', 'सुकून': 'sukoon',
+  'होशियार': 'hoshiyar', 'चालाक': 'chaalaak', 'बेवकूफ': 'bewakoof', 'पागल': 'paagal',
+  'सीधा': 'seedha', 'भोला': 'bhola', 'ईमानदार': 'imaandaar', 'सच्चा': 'sachha',
+  'सच': 'sach', 'झूठ': 'jhooth', 'झूठा': 'jhootha', 'धोखा': 'dhokha',
+
+  // Directions & Weather
+  'ऊपर': 'upar', 'नीचे': 'neeche', 'आगे': 'aage', 'पीछे': 'peeche',
+  'दाएं': 'daayein', 'दाएँ': 'daayein', 'बाएं': 'baayein', 'बाएँ': 'baayein',
+  'सीधे': 'seedhe', 'अंदर': 'andar', 'बाहर': 'baahar', 'दूर': 'door', 'पास': 'paas', 'नजदीक': 'nazdeek',
+  'मौसम': 'mausam', 'बारिश': 'baarish', 'सर्दी': 'sardi', 'गर्मी': 'garmi', 'ठंड': 'thand', 'तूफान': 'toofan',
+
+  // Extended Numbers & Fractions
+  'ग्यारह': 'gyarah', 'बारह': 'baarah', 'तेरह': 'terah', 'चौदह': 'chaudah',
+  'पंद्रह': 'pandrah', 'सोलह': 'solah', 'सत्रह': 'satrah', 'अठारह': 'athaarah',
+  'उन्नीस': 'unnees', 'बीस': 'bees', 'पच्चीस': 'pacchees', 'तीस': 'tees',
+  'चालीस': 'chalees', 'पचास': 'pachaas', 'साठ': 'saath', 'सत्तर': 'sattar',
+  'अस्सी': 'assi', 'नब्बे': 'nabbe', 'आधा': 'aadha', 'पौना': 'pauna',
+  'सवा': 'sawa', 'डेढ़': 'dedh', 'ढाई': 'dhaai',
+
+  // Extended Verbs (Actions)
+  'सो': 'so', 'सोओ': 'so-o', 'सोना': 'sona', 'सोया': 'soya', 'सोई': 'soyi', 'सोए': 'soye',
+  'जाग': 'jaag', 'जागो': 'jaago', 'जागना': 'jaagna', 'जागा': 'jaaga',
+  'भाग': 'bhaag', 'भागो': 'bhaago', 'भागना': 'bhaagna', 'भागा': 'bhaaga', 'भागी': 'bhaagi', 'भागे': 'bhaage',
+  'दौड़': 'daud', 'दौड़ो': 'daudo', 'दौड़ना': 'daudna', 'दौड़ा': 'dauda',
+  'पकड़': 'pakad', 'पकड़ो': 'pakado', 'पकड़ना': 'pakadna', 'पकड़ा': 'pakda', 'पकड़ी': 'pakdi', 'पकड़े': 'pakde',
+  'छोड़': 'chhod', 'छोड़ो': 'chhodo', 'छोड़ना': 'chhodna', 'छोड़ा': 'chhoda', 'छोड़ी': 'chhodi', 'छोड़े': 'chhode',
+  'पहुंच': 'pahunch', 'पहुंचो': 'pahuncho', 'पहुंचना': 'pahunchna', 'पहुंचा': 'pahuncha', 'पहुंची': 'pahunchi', 'पहुंचे': 'pahunche',
+  'दिखा': 'dikha', 'दिखाओ': 'dikhao', 'दिखाना': 'dikhaana', 'दिखाया': 'dikhaya', 'दिखाई': 'dikhaayi', 'दिखाए': 'dikhaaye',
+  'सिखा': 'sikha', 'सिखाओ': 'sikhao', 'सिखाना': 'sikhaana', 'सिखाया': 'sikhaya',
+  'पढ़': 'padh', 'पढ़ो': 'padho', 'पढ़ना': 'padhna', 'पढ़ा': 'padha', 'पढ़ी': 'padhi', 'पढ़े': 'padhe',
+  'लिख': 'likh', 'लिखो': 'likho', 'लिखना': 'likhna', 'लिखा': 'likha', 'लिखी': 'likhi', 'लिखे': 'likhe',
+  'खरीद': 'khareed', 'खरीदो': 'khareedo', 'खरीदना': 'khareedna', 'खरीदा': 'khareeda',
+  'बेच': 'bech', 'बेचो': 'becho', 'बेचना': 'bechna', 'बेचा': 'becha',
+  'बचा': 'bacha', 'बचाओ': 'bachao', 'बचाना': 'bachaana', 'बचाया': 'bachaya',
+  'जीत': 'jeet', 'जीतो': 'jeeto', 'जीतना': 'jeetna', 'जीता': 'jeeta',
+  'हार': 'haar', 'हारो': 'haaro', 'हारना': 'haarna', 'हारा': 'haara',
+  'खो': 'kho', 'खोना': 'khona', 'खोया': 'khoya', 'खोई': 'khoyi', 'खोए': 'khoye',
+  'पा': 'paa', 'पाना': 'paana', 'पाया': 'paaya', 'पाई': 'paayi', 'पाए': 'paaye',
+
+  // Tech, Apps & Digital Platform Loanwords
+  'ब्राउज़र': 'browser', 'ब्राउजर': 'browser', 'सॉफ्टवेयर': 'software', 'हार्डवेयर': 'hardware',
+  'बटन': 'button', 'माउस': 'mouse', 'कीबोर्ड': 'keyboard', 'मॉनिटर': 'monitor',
+  'कैमरा': 'camera', 'माइक': 'mic', 'स्पीकर': 'speaker', 'हेडफोन': 'headphone',
+  'गूगल': 'google', 'यूट्यूब': 'youtube', 'व्हाट्सएप': 'whatsapp', 'व्हाट्सऐप': 'whatsapp',
+  'इंस्टाग्राम': 'instagram', 'ट्विटर': 'twitter', 'फेसबुक': 'facebook', 'टेलीग्राम': 'telegram',
+  'पीडीएफ': 'pdf', 'डॉक्यूमेंट': 'document', 'शीट': 'sheet', 'स्लाइड': 'slide',
+  'क्लिप': 'clip', 'टैब': 'tab', 'विंडो': 'window', 'डेस्कटॉप': 'desktop',
+  'नोटिफिकेशन': 'notification', 'सेटिंग': 'setting', 'सेटिंग्स': 'settings',
+  'प्रोफाइल': 'profile', 'स्टेटस': 'status', 'कंटेंट': 'content', 'फीचर': 'feature',
+  'फीचर्स': 'features', 'वर्जन': 'version', 'क्लिक': 'click', 'टैप': 'tap',
+  'प्रेस': 'press', 'टाइप': 'type', 'टाइपिंग': 'typing', 'इनपुट': 'input', 'आउटपुट': 'output',
+  'रिजल्ट': 'result', 'रिजल्ट्स': 'results', 'स्पीड': 'speed', 'लेवल': 'level',
+  'क्वालिटी': 'quality', 'ऑप्शन': 'option', 'ऑप्शन्स': 'options',
+
+  // Conversational Slang & Fillers
+  'टाइमपास': 'timepass', 'चिल': 'chill', 'स्यापा': 'syaapa', 'तमाशा': 'tamasha',
+  'नाटक': 'naatak', 'नौटंकी': 'nautanki', 'झमेला': 'jhamela', 'गोलमाल': 'golmaal',
+
+  // Daily Life & Travel
   'कार': 'car', 'बाइक': 'bike', 'ट्रैफिक': 'traffic', 'रोड': 'road', 'बस': 'bus',
   'ट्रेन': 'train', 'फ्लाइट': 'flight', 'टिकट': 'ticket', 'होटल': 'hotel',
   'बिल': 'bill', 'कैश': 'cash', 'कार्ड': 'card', 'पेमेंट': 'payment',
