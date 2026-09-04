@@ -62,10 +62,10 @@ public class Win32Window {
 $screenWidth = [Win32Window]::GetSystemMetrics(0) # SM_CXSCREEN
 if ($screenWidth -le 0) { $screenWidth = 1920 }
 
-$dialogWidth = 520
-$dialogHeight = 78
+$dialogWidth = 260
+$dialogHeight = 160
 $posX = [int](($screenWidth - $dialogWidth) / 2)
-$posY = 24
+$posY = 28
 
 $appArgs = @(
     "--user-data-dir=`"$userDataDir`"",

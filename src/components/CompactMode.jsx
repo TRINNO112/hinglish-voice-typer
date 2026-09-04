@@ -1,41 +1,28 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Copy, Check, Maximize2, Trash2, Zap, Edit3, X } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import React, { useState, useEffect } from 'react';
+import { Mic, Settings, HelpCircle, X } from 'lucide-react';
 
 export function CompactMode({
   isListening,
   onToggleListening,
   finalHinglish,
   interimHinglish,
-  onHinglishChange,
-  onCopy,
   onClear,
-  onExpand,
-  copied,
-  autoCopy
+  onOpenSettings,
+  onExpand
 }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const inputRef = useRef(null);
+  const [showHelp, setShowHelp] = useState(false);
   const currentText = finalHinglish + (interimHinglish ? (finalHinglish ? ' ' : '') + interimHinglish : '');
 
+  // Automatically send text to active window via direct-typing bridge
   useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus();
+    if (finalHinglish && finalHinglish.trim()) {
+      try {
+        navigator.clipboard.writeText(finalHinglish.trim()).then(() => {
+          fetch('/api/type', { method: 'POST' }).catch(() => {});
+        }).catch(() => {});
+      } catch (e) {}
     }
-  }, [isEditing]);
-
-  const handleCopy = () => {
-    if (!currentText.trim()) return;
-    onCopy(currentText.trim());
-    try {
-      confetti({
-        particleCount: 25,
-        spread: 45,
-        origin: { y: 0.5 },
-        colors: ['#0078d4', '#2563eb', '#16a34a']
-      });
-    } catch (e) {}
-  };
+  }, [finalHinglish]);
 
   const handleClose = () => {
     try {
@@ -45,110 +32,82 @@ export function CompactMode({
   };
 
   return (
-    <div className="compact-bar-wrapper">
-      <div className="compact-bar-inner win-h-pill">
+    <div className="win11-voice-card-wrapper">
+      <div className="win11-voice-card">
         
-        {/* Win 11 Style Acrylic Accent Blue Mic Button */}
-        <button
-          onClick={onToggleListening}
-          className={`compact-mic-btn ${isListening ? 'active' : ''}`}
-          title={isListening ? 'Stop Listening (Spacebar)' : 'Start Listening (Spacebar)'}
-          id="winh-mic-button"
-        >
-          <Mic size={17} className={isListening ? 'pulse-icon' : ''} />
-        </button>
+        {/* Top Header with Drag Handle and Close Button */}
+        <div className="win11-card-header">
+          <div className="win11-drag-handle" title="Drag to move" />
+          <button
+            onClick={handleClose}
+            className="win11-close-btn"
+            title="Close voice typing"
+            id="win11-close-button"
+          >
+            <X size={15} strokeWidth={2} />
+          </button>
+        </div>
 
-        {/* Mini Audio Equalizer Wave when Listening */}
-        {isListening && (
-          <div className="compact-audio-wave">
-            <span className="mini-wave w1" />
-            <span className="mini-wave w2" />
-            <span className="mini-wave w3" />
-          </div>
-        )}
+        {/* Hairline Divider */}
+        <div className="win11-divider" />
 
-        {/* Live Stream Text Display or Inline Editor */}
-        <div className="compact-text-stream" onDoubleClick={() => setIsEditing(true)}>
-          {isEditing ? (
-            <input
-              ref={inputRef}
-              type="text"
-              className="compact-inline-input"
-              value={finalHinglish}
-              onChange={(e) => onHinglishChange && onHinglishChange(e.target.value)}
-              onBlur={() => setIsEditing(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') setIsEditing(false);
-              }}
-              placeholder="Type or correct words..."
-            />
-          ) : currentText ? (
-            <span className="stream-content" title="Double click to edit or fix words">
-              {finalHinglish}
-              {interimHinglish && <span className="stream-interim"> {interimHinglish}</span>}
+        {/* Status Prompt / Live Stream Text */}
+        <div className="win11-status-container">
+          {showHelp ? (
+            <span className="win11-help-text">
+              Click in any app (Notepad, Word, WhatsApp) & speak in Hindi!
             </span>
+          ) : isListening ? (
+            <div className="win11-listening-stream">
+              {currentText ? (
+                <span className="win11-live-text">{currentText}</span>
+              ) : (
+                <span className="win11-listening-label">Listening...</span>
+              )}
+            </div>
           ) : (
-            <span className="stream-placeholder">
-              {isListening ? 'Listening...' : 'Press Mic or Space to speak'}
+            <span className="win11-prompt-text">
+              Select a text box to use voice typing
             </span>
           )}
         </div>
 
-        {/* Action buttons */}
-        <div className="compact-actions">
-          {autoCopy && (
-            <span className="auto-copy-indicator" title="Auto-copy on silence active">
-              <Zap size={13} />
-            </span>
-          )}
-
-          {/* Quick Edit button */}
+        {/* Bottom Control Row: Exactly 3 Infographic Icons */}
+        <div className="win11-controls-row">
+          
+          {/* 1. Left: Settings Icon */}
           <button
-            onClick={() => setIsEditing(!isEditing)}
-            disabled={!finalHinglish.trim()}
-            className={`compact-action-btn ${isEditing ? 'active' : ''}`}
-            title="Edit text to auto-learn word corrections"
+            onClick={onOpenSettings || onExpand}
+            className="win11-icon-btn"
+            title="Settings & Custom Vocabulary"
+            id="win11-settings-button"
           >
-            <Edit3 size={13} />
+            <Settings size={21} strokeWidth={1.8} />
           </button>
 
-          {/* Copy button */}
+          {/* 2. Center: Large Windows Blue Microphone */}
+          <div className="win11-mic-wrapper">
+            <button
+              onClick={onToggleListening}
+              className={`win11-mic-btn ${isListening ? 'active' : ''}`}
+              title={isListening ? 'Stop listening (Spacebar)' : 'Start listening (Spacebar)'}
+              id="win11-mic-button"
+            >
+              <Mic size={25} color="#ffffff" strokeWidth={2.2} />
+            </button>
+            {isListening && <div className="win11-mic-pulse-ring" />}
+          </div>
+
+          {/* 3. Right: Help Icon */}
           <button
-            onClick={handleCopy}
-            disabled={!currentText.trim()}
-            className={`compact-action-btn ${copied ? 'copied' : ''}`}
-            title="Copy Hinglish to Clipboard"
+            onClick={() => setShowHelp(prev => !prev)}
+            className={`win11-icon-btn ${showHelp ? 'active' : ''}`}
+            title="Voice typing tips"
+            id="win11-help-button"
           >
-            {copied ? <Check size={13} /> : <Copy size={13} />}
+            <HelpCircle size={21} strokeWidth={1.8} />
           </button>
 
-          {/* Clear button */}
-          <button
-            onClick={onClear}
-            disabled={!currentText.trim()}
-            className="compact-action-btn danger"
-            title="Clear text"
-          >
-            <Trash2 size={13} />
-          </button>
-
-          {/* Expand back to Full Studio */}
-          <button
-            onClick={onExpand}
-            className="compact-action-btn expand"
-            title="Expand to Full Studio View"
-          >
-            <Maximize2 size={13} />
-          </button>
-
-          {/* Close Window Button (Win+H style) */}
-          <button
-            onClick={handleClose}
-            className="compact-action-btn close-pill"
-            title="Close Voice Typing"
-          >
-            <X size={14} />
-          </button>
         </div>
 
       </div>

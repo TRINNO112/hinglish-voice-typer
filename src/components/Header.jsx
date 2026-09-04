@@ -68,10 +68,10 @@ export function Header({
           <button
             onClick={() => {
               if (!isCompact) {
-                const w = 520;
-                const h = 78;
+                const w = 260;
+                const h = 160;
                 const left = Math.round((window.screen.width - w) / 2);
-                const top = 24;
+                const top = 28;
                 const popup = window.open(
                   `${window.location.origin}/?compact=true`,
                   'BoloHinglishMini',

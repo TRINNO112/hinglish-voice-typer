@@ -77,13 +77,13 @@ export function App() {
     localStorage.setItem('bolo_sound', JSON.stringify(soundEnabled));
   }, [soundEnabled]);
 
-  // Mini Window Auto-resize & Styling (Win+H Voice Typing Pill)
+  // Mini Window Auto-resize & Styling (Windows Voice Typing Card)
   useEffect(() => {
     if (isCompact) {
       document.title = 'BoloHinglish Voice Typing (Win+H)';
       document.body.classList.add('compact-viewport');
       try {
-        window.resizeTo(520, 78);
+        window.resizeTo(260, 160);
       } catch (e) {}
     } else {
       document.title = 'BoloHinglish - Voice Typer Studio';
@@ -245,12 +245,9 @@ export function App() {
           onToggleListening={toggleListening}
           finalHinglish={finalHinglish}
           interimHinglish={interimHinglish}
-          onHinglishChange={handleHinglishChange}
-          onCopy={handleCopy}
           onClear={handleClear}
+          onOpenSettings={() => setVocabOpen(true)}
           onExpand={() => setIsCompact(false)}
-          copied={copied}
-          autoCopy={autoCopy}
         />
       ) : (
         <div className="main-wrapper">
@@ -352,8 +349,8 @@ export function App() {
         initialHinglish={teachHinglish}
       />
 
-      {/* Toast Notification */}
-      {toastMessage && (
+      {/* Toast Notification (Studio mode only) */}
+      {!isCompact && toastMessage && (
         <div className="toast-notification">
           {toastMessage}
         </div>
