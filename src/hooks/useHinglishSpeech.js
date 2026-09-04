@@ -1,0 +1,198 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { devanagariToHinglish } from '../utils/transliterate';
+import { playStartSound, playStopSound, playCopySound } from '../utils/audio';
+
+export function useHinglishSpeech({
+  customVocab = {},
+  autoCopy = true,
+  soundEnabled = true,
+  onAutoCopy = () => {},
+  onAddHistory = () => {}
+}) {
+  const [isListening, setIsListening] = useState(false);
+  const [finalHinglish, setFinalHinglish] = useState('');
+  const [finalDevanagari, setFinalDevanagari] = useState('');
+  const [interimHinglish, setInterimHinglish] = useState('');
+  const [interimDevanagari, setInterimDevanagari] = useState('');
+  const [supported, setSupported] = useState(true);
+  const [errorStatus, setErrorStatus] = useState('');
+
+  const recognitionRef = useRef(null);
+  const isListeningRef = useRef(false);
+  const silenceTimerRef = useRef(null);
+  const customVocabRef = useRef(customVocab);
+  const autoCopyRef = useRef(autoCopy);
+  const soundEnabledRef = useRef(soundEnabled);
+  const onAutoCopyRef = useRef(onAutoCopy);
+  const onAddHistoryRef = useRef(onAddHistory);
+  const finalHinglishRef = useRef(finalHinglish);
+
+  useEffect(() => { customVocabRef.current = customVocab; }, [customVocab]);
+  useEffect(() => { autoCopyRef.current = autoCopy; }, [autoCopy]);
+  useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
+  useEffect(() => { onAutoCopyRef.current = onAutoCopy; }, [onAutoCopy]);
+  useEffect(() => { onAddHistoryRef.current = onAddHistory; }, [onAddHistory]);
+  useEffect(() => { finalHinglishRef.current = finalHinglish; }, [finalHinglish]);
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setSupported(false);
+      setErrorStatus('Web Speech API is not supported in this browser. Please use Google Chrome or Microsoft Edge.');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'hi-IN'; // Indian Hindi acoustic models
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      isListeningRef.current = true;
+      setErrorStatus('');
+      if (soundEnabledRef.current) playStartSound();
+    };
+
+    recognition.onend = () => {
+      // If still set to listening by user, auto-reconnect (speech recognition can timeout on silence)
+      if (isListeningRef.current) {
+        try {
+          recognition.start();
+          return;
+        } catch (e) {
+          // Restart error
+        }
+      }
+      setIsListening(false);
+      isListeningRef.current = false;
+    };
+
+    recognition.onerror = (event) => {
+      console.warn('SpeechRecognition error:', event.error);
+      if (event.error === 'no-speech') {
+        // Normal silence
+      } else if (event.error === 'not-allowed') {
+        setErrorStatus('Microphone access denied. Please allow microphone permissions.');
+        setIsListening(false);
+        isListeningRef.current = false;
+      } else if (event.error === 'network') {
+        setErrorStatus('Speech recognition network error. Please check your internet connection.');
+      } else {
+        setErrorStatus(`Speech error: ${event.error}`);
+      }
+    };
+
+    recognition.onresult = (event) => {
+      let interimDev = '';
+      let newlyFinalHinglish = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          const cleanText = transcript.trim();
+          if (cleanText) {
+            setFinalDevanagari(prev => (prev ? `${prev} ${cleanText}` : cleanText));
+            const romanized = devanagariToHinglish(cleanText, customVocabRef.current);
+            newlyFinalHinglish = romanized;
+            setFinalHinglish(prev => {
+              const updated = prev ? `${prev} ${romanized}` : romanized;
+              finalHinglishRef.current = updated;
+
+              // Auto-copy on silence trigger
+              if (autoCopyRef.current) {
+                if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+                silenceTimerRef.current = setTimeout(() => {
+                  if (updated.trim()) {
+                    navigator.clipboard.writeText(updated.trim()).then(() => {
+                      if (soundEnabledRef.current) playCopySound();
+                      onAutoCopyRef.current(updated.trim());
+                      onAddHistoryRef.current(updated.trim());
+                    }).catch(console.error);
+                  }
+                }, 1200);
+              }
+
+              return updated;
+            });
+          }
+        } else {
+          interimDev += transcript;
+        }
+      }
+
+      setInterimDevanagari(interimDev);
+      if (interimDev) {
+        const romanizedInterim = devanagariToHinglish(interimDev, customVocabRef.current);
+        setInterimHinglish(romanizedInterim);
+      } else {
+        setInterimHinglish('');
+      }
+    };
+
+    recognitionRef.current = recognition;
+
+    return () => {
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch (e) {}
+      }
+    };
+  }, []);
+
+  const startListening = useCallback(() => {
+    if (!recognitionRef.current) return;
+    setErrorStatus('');
+    try {
+      isListeningRef.current = true;
+      recognitionRef.current.start();
+    } catch (e) {
+      // Already running
+    }
+  }, []);
+
+  const stopListening = useCallback(() => {
+    if (!recognitionRef.current) return;
+    isListeningRef.current = false;
+    try {
+      recognitionRef.current.stop();
+    } catch (e) {}
+    setIsListening(false);
+    if (soundEnabledRef.current) playStopSound();
+  }, []);
+
+  const toggleListening = useCallback(() => {
+    if (isListeningRef.current) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  }, [startListening, stopListening]);
+
+  const clearAll = useCallback(() => {
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    setFinalHinglish('');
+    setFinalDevanagari('');
+    setInterimHinglish('');
+    setInterimDevanagari('');
+    finalHinglishRef.current = '';
+  }, []);
+
+  return {
+    isListening,
+    finalHinglish,
+    finalDevanagari,
+    interimHinglish,
+    interimDevanagari,
+    supported,
+    errorStatus,
+    startListening,
+    stopListening,
+    toggleListening,
+    clearAll,
+    setFinalHinglish
+  };
+}
