@@ -1,14 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { devanagariToHinglish, isBackspaceVoiceCommand, popLastWord } from '../utils/transliterate';
-import { playStartSound, playStopSound, playCopySound, playClearSound, playTone } from '../utils/audio';
+import { devanagariToHinglish } from '../utils/transliterate';
+import { playStartSound, playStopSound, playCopySound } from '../utils/audio';
 
 export function useHinglishSpeech({
   customVocab = {},
   autoCopy = true,
   soundEnabled = true,
   onAutoCopy = () => {},
-  onAddHistory = () => {},
-  onVoiceCommand = () => {}
+  onAddHistory = () => {}
 }) {
   const [isListening, setIsListening] = useState(false);
   const [finalHinglish, setFinalHinglish] = useState('');
@@ -26,7 +25,6 @@ export function useHinglishSpeech({
   const soundEnabledRef = useRef(soundEnabled);
   const onAutoCopyRef = useRef(onAutoCopy);
   const onAddHistoryRef = useRef(onAddHistory);
-  const onVoiceCommandRef = useRef(onVoiceCommand);
   const finalHinglishRef = useRef(finalHinglish);
   const finalDevanagariRef = useRef(finalDevanagari);
 
@@ -35,30 +33,8 @@ export function useHinglishSpeech({
   useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
   useEffect(() => { onAutoCopyRef.current = onAutoCopy; }, [onAutoCopy]);
   useEffect(() => { onAddHistoryRef.current = onAddHistory; }, [onAddHistory]);
-  useEffect(() => { onVoiceCommandRef.current = onVoiceCommand; }, [onVoiceCommand]);
   useEffect(() => { finalHinglishRef.current = finalHinglish; }, [finalHinglish]);
   useEffect(() => { finalDevanagariRef.current = finalDevanagari; }, [finalDevanagari]);
-
-  // Backspace last word action
-  const backspaceLastWord = useCallback(() => {
-    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-
-    setFinalHinglish(prev => {
-      const updated = popLastWord(prev);
-      finalHinglishRef.current = updated;
-      return updated;
-    });
-
-    setFinalDevanagari(prev => {
-      const updated = popLastWord(prev);
-      finalDevanagariRef.current = updated;
-      return updated;
-    });
-
-    if (soundEnabledRef.current) {
-      playTone(320, 'sine', 0.08, 0.1);
-    }
-  }, []);
 
   // Initialize Speech Recognition
   useEffect(() => {
@@ -82,14 +58,11 @@ export function useHinglishSpeech({
     };
 
     recognition.onend = () => {
-      // If still set to listening by user, auto-reconnect (speech recognition can timeout on silence)
       if (isListeningRef.current) {
         try {
           recognition.start();
           return;
-        } catch (e) {
-          // Restart error
-        }
+        } catch (e) {}
       }
       setIsListening(false);
       isListeningRef.current = false;
@@ -118,13 +91,6 @@ export function useHinglishSpeech({
         if (event.results[i].isFinal) {
           const cleanText = transcript.trim();
           if (cleanText) {
-            // Check if user spoke a backspace voice command (e.g. "बैकस्पेस", "delete", "hatao")
-            if (isBackspaceVoiceCommand(cleanText)) {
-              backspaceLastWord();
-              onVoiceCommandRef.current('⌫ Voice Backspaced Last Word');
-              continue;
-            }
-
             // Reject single isolated keyboard click artifacts ("क" / "के" / "k" when no real phrase)
             if ((cleanText === 'क' || cleanText === 'के') && !finalDevanagariRef.current) {
               continue;
@@ -182,7 +148,7 @@ export function useHinglishSpeech({
         } catch (e) {}
       }
     };
-  }, [backspaceLastWord]);
+  }, []);
 
   const startListening = useCallback(() => {
     if (!recognitionRef.current) return;
@@ -190,9 +156,7 @@ export function useHinglishSpeech({
     try {
       isListeningRef.current = true;
       recognitionRef.current.start();
-    } catch (e) {
-      // Already running
-    }
+    } catch (e) {}
   }, []);
 
   const stopListening = useCallback(() => {
@@ -235,7 +199,6 @@ export function useHinglishSpeech({
     stopListening,
     toggleListening,
     clearAll,
-    backspaceLastWord,
     setFinalHinglish,
     setFinalDevanagari
   };

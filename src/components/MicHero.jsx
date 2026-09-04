@@ -1,14 +1,12 @@
 import React from 'react';
-import { Mic, Zap, Delete, Sparkles } from 'lucide-react';
+import { Mic, Zap } from 'lucide-react';
 
 export function MicHero({
   isListening,
   onToggleListening,
   autoCopy,
   setAutoCopy,
-  interimHinglish,
-  onBackspaceWord,
-  canBackspace
+  interimHinglish
 }) {
   return (
     <div className="mic-hero-section">
@@ -42,22 +40,12 @@ export function MicHero({
         </div>
       )}
 
-      {/* Quick Action & Voice Command Helpers */}
+      {/* Quick Action Helpers */}
       <div className="mic-hero-footer">
         <div className="shortcut-hint">
-          <kbd className="kbd-pill">SPACE</kbd>
-          <span>to toggle mic</span>
+          <kbd className="kbd-pill">SPACEBAR</kbd>
+          <span>to toggle mic anytime</span>
         </div>
-
-        <button
-          onClick={onBackspaceWord}
-          disabled={!canBackspace}
-          className="quick-backspace-btn"
-          title="Delete last spoken word from Hinglish & Devanagari"
-        >
-          <Delete size={14} />
-          <span>⌫ Backspace Word</span>
-        </button>
 
         <label className="auto-copy-toggle">
           <input
@@ -66,20 +54,14 @@ export function MicHero({
             onChange={(e) => setAutoCopy(e.target.checked)}
           />
           <Zap size={14} className={autoCopy ? 'text-accent-primary' : 'text-muted'} />
-          <span>Auto-copy (1.2s silence)</span>
+          <span>Auto-copy on silence (1.2s)</span>
         </label>
-      </div>
-
-      {/* Voice Command Tip Banner */}
-      <div className="voice-cmd-tip">
-        <span className="voice-tip-badge">Voice Edit:</span>
-        <span>Say <strong>"Backspace"</strong> or <strong>"Hatao"</strong> while speaking to erase the last word!</span>
       </div>
 
       {/* Live Interim Preview Bubble */}
       {interimHinglish && (
         <div className="interim-floating-preview">
-          <span className="interim-label">Speaking:</span>
+          <span className="interim-label">Live Dictation:</span>
           <span className="interim-stream">{interimHinglish} ...</span>
         </div>
       )}

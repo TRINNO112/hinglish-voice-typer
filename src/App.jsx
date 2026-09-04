@@ -102,7 +102,6 @@ export function App() {
     errorStatus,
     toggleListening,
     clearAll,
-    backspaceLastWord,
     setFinalHinglish,
     setFinalDevanagari
   } = useHinglishSpeech({
@@ -114,9 +113,6 @@ export function App() {
     },
     onAddHistory: (text) => {
       addHistoryItem(text);
-    },
-    onVoiceCommand: (cmdMsg) => {
-      showToast(cmdMsg);
     }
   });
 
@@ -165,8 +161,6 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleListening, historyOpen, vocabOpen]);
 
-  const canBackspace = Boolean(finalHinglish.trim() || finalDevanagari.trim());
-
   return (
     <div className="app-container theme-expressive">
       {/* Compact Mode Float Bar */}
@@ -176,7 +170,6 @@ export function App() {
           onToggleListening={toggleListening}
           finalHinglish={finalHinglish}
           interimHinglish={interimHinglish}
-          onBackspaceWord={backspaceLastWord}
           onCopy={handleCopy}
           onClear={handleClear}
           onExpand={() => setIsCompact(false)}
@@ -218,8 +211,6 @@ export function App() {
             autoCopy={autoCopy}
             setAutoCopy={setAutoCopy}
             interimHinglish={interimHinglish}
-            onBackspaceWord={backspaceLastWord}
-            canBackspace={canBackspace}
           />
 
           {/* Dual Stream Output Grid */}
@@ -230,7 +221,6 @@ export function App() {
             interimDevanagari={interimDevanagari}
             onHinglishChange={setFinalHinglish}
             onDevanagariChange={handleDevanagariChange}
-            onBackspaceWord={backspaceLastWord}
             onTeachWord={(dev, hing) => {
               setTeachHindi(dev);
               setTeachHinglish(hing);

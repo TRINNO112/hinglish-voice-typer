@@ -239,29 +239,4 @@ export function devanagariToHinglish(text, customDict = {}) {
   }).join('');
 }
 
-/**
- * Detects if a spoken chunk is an edit/backspace voice command
- */
-export function isBackspaceVoiceCommand(text) {
-  if (!text) return false;
-  const clean = text.trim().toLowerCase().replace(/[.,!?;:]/g, '');
-  const commands = [
-    'बैकस्पेस', 'बैक स्पेस', 'backspace',
-    'डिलीट', 'delete',
-    'हटाओ', 'काटो', 'काट दो',
-    'अंडू', 'undo', 'रिमूव'
-  ];
-  return commands.includes(clean);
-}
-
-/**
- * Removes the last word/token from a sentence
- */
-export function popLastWord(text) {
-  if (!text) return '';
-  const trimmed = text.trim();
-  const lastSpace = trimmed.lastIndexOf(' ');
-  if (lastSpace === -1) return '';
-  return trimmed.substring(0, lastSpace);
-}
 

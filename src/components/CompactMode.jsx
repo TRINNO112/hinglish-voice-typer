@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mic, Copy, Check, Maximize2, Trash2, Zap, Delete, ArrowUp, ArrowDown } from 'lucide-react';
+import { Mic, Copy, Check, Maximize2, Trash2, Zap, ArrowUp, ArrowDown } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 export function CompactMode({
@@ -7,7 +7,6 @@ export function CompactMode({
   onToggleListening,
   finalHinglish,
   interimHinglish,
-  onBackspaceWord,
   onCopy,
   onClear,
   onExpand,
@@ -61,7 +60,7 @@ export function CompactMode({
             </span>
           ) : (
             <span className="stream-placeholder">
-              {isListening ? 'Bolo... (Say "backspace" to undo)' : 'BoloHinglish Voice Bar • Press Mic or Space to speak'}
+              {isListening ? 'Bolo bhai...' : 'BoloHinglish Voice Bar • Press Mic or Space to speak'}
             </span>
           )}
         </div>
@@ -73,16 +72,6 @@ export function CompactMode({
               <Zap size={13} />
             </span>
           )}
-
-          {/* Quick Backspace button */}
-          <button
-            onClick={onBackspaceWord}
-            disabled={!currentText.trim()}
-            className="compact-action-btn backspace"
-            title="Backspace last spoken word (⌫)"
-          >
-            <Delete size={14} />
-          </button>
 
           {/* Copy button */}
           <button
