@@ -56,18 +56,29 @@ function checkPortOpen(port, host = '127.0.0.1') {
   });
 }
 
-function openBrowser(url) {
-  const startCmd = process.platform === 'win32'
-    ? `start ${url}`
-    : process.platform === 'darwin'
-    ? `open ${url}`
-    : `xdg-open ${url}`;
+function openBrowser(url, isMini = false) {
+  const targetUrl = isMini ? `${url}?compact=true` : url;
+  let startCmd;
+
+  if (process.platform === 'win32') {
+    if (isMini) {
+      // Launch as dedicated compact floating window
+      startCmd = `start msedge --app="${targetUrl}" --window-size=720,250 || start chrome --app="${targetUrl}" --window-size=720,250 || start ${targetUrl}`;
+    } else {
+      // Launch in clean standalone desktop window mode
+      startCmd = `start msedge --app="${targetUrl}" || start chrome --app="${targetUrl}" || start ${targetUrl}`;
+    }
+  } else if (process.platform === 'darwin') {
+    startCmd = `open "${targetUrl}"`;
+  } else {
+    startCmd = `xdg-open "${targetUrl}"`;
+  }
 
   exec(startCmd, (err) => {
     if (err) {
-      console.log(`⚠️  Could not launch browser automatically. Please open ${url} manually.`);
+      console.log(`⚠️  Could not launch window automatically. Please open ${targetUrl} manually.`);
     } else {
-      console.log(`🌐 Browser opened: ${url}`);
+      console.log(`🌐 BoloHinglish window launched: ${targetUrl}`);
     }
   });
 }
@@ -89,12 +100,13 @@ if (command === 'status' || command === 'info') {
 }
 
 async function launchApp() {
+  const isMini = command === 'mini' || command === 'compact' || args.includes('--mini') || args.includes('--compact');
   const isRunning = await checkPortOpen(APP_PORT);
 
   if (isRunning) {
     console.log(`\n⚡ BoloHinglish server is already active!`);
-    console.log(`🌐 Opening ${APP_URL} in your browser...\n`);
-    openBrowser(APP_URL);
+    console.log(`🌐 Opening ${isMini ? 'Mini Voice Bar' : 'BoloHinglish'} window...\n`);
+    openBrowser(APP_URL, isMini);
     return;
   }
 
@@ -135,8 +147,8 @@ async function launchApp() {
     if (ready) {
       browserOpened = true;
       clearInterval(pollTimer);
-      console.log(`\n🟢 BoloHinglish is live! Opening browser...`);
-      openBrowser(APP_URL);
+      console.log(`\n🟢 BoloHinglish is live! Opening window...`);
+      openBrowser(APP_URL, isMini);
     }
   }, 400);
 
@@ -144,8 +156,8 @@ async function launchApp() {
   setTimeout(() => {
     if (!browserOpened) {
       clearInterval(pollTimer);
-      console.log(`\n⚠️  Opening browser at ${APP_URL}...`);
-      openBrowser(APP_URL);
+      console.log(`\n⚠️  Opening window at ${APP_URL}...`);
+      openBrowser(APP_URL, isMini);
     }
   }, 15000);
 

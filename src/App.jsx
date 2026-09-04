@@ -47,7 +47,12 @@ export function App() {
     }
   });
 
-  const [isCompact, setIsCompact] = useState(false);
+  const [isCompact, setIsCompact] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.search.includes('compact=true');
+    }
+    return false;
+  });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [teachHindi, setTeachHindi] = useState('');
