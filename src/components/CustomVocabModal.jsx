@@ -28,11 +28,20 @@ export function CustomVocabModal({
   isOpen,
   onClose,
   customVocab,
-  onUpdateVocab
+  onUpdateVocab,
+  initialHindi = '',
+  initialHinglish = ''
 }) {
   const [hindiWord, setHindiWord] = useState('');
   const [hinglishWord, setHinglishWord] = useState('');
   const [error, setError] = useState('');
+
+  React.useEffect(() => {
+    if (isOpen) {
+      if (initialHindi) setHindiWord(initialHindi);
+      if (initialHinglish) setHinglishWord(initialHinglish);
+    }
+  }, [isOpen, initialHindi, initialHinglish]);
 
   if (!isOpen) return null;
 

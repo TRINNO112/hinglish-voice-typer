@@ -50,6 +50,8 @@ export function App() {
   const [isCompact, setIsCompact] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
+  const [teachHindi, setTeachHindi] = useState('');
+  const [teachHinglish, setTeachHinglish] = useState('');
   const [toastMessage, setToastMessage] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -229,6 +231,11 @@ export function App() {
             onHinglishChange={setFinalHinglish}
             onDevanagariChange={handleDevanagariChange}
             onBackspaceWord={backspaceLastWord}
+            onTeachWord={(dev, hing) => {
+              setTeachHindi(dev);
+              setTeachHinglish(hing);
+              setVocabOpen(true);
+            }}
             onCopy={handleCopy}
             onClear={handleClear}
             copied={copied}
@@ -267,9 +274,15 @@ export function App() {
       {/* Custom Vocabulary Modal */}
       <CustomVocabModal
         isOpen={vocabOpen}
-        onClose={() => setVocabOpen(false)}
+        onClose={() => {
+          setVocabOpen(false);
+          setTeachHindi('');
+          setTeachHinglish('');
+        }}
         customVocab={customVocab}
         onUpdateVocab={setCustomVocab}
+        initialHindi={teachHindi}
+        initialHinglish={teachHinglish}
       />
 
       {/* Toast Notification */}

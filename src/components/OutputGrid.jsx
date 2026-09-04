@@ -10,6 +10,7 @@ export function OutputGrid({
   onHinglishChange,
   onDevanagariChange,
   onBackspaceWord,
+  onTeachWord = () => {},
   onCopy,
   onClear,
   copied
@@ -95,6 +96,19 @@ export function OutputGrid({
               >
                 <Delete size={15} />
                 <span>⌫ Backspace Word</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const lastHing = fullDisplayHinglish.trim().split(/\s+/).pop() || '';
+                  const lastDev = fullDisplayDevanagari.trim().split(/\s+/).pop() || '';
+                  onTeachWord(lastDev, lastHing);
+                }}
+                disabled={!fullDisplayHinglish.trim() && !fullDisplayDevanagari.trim()}
+                className="action-btn btn-secondary teach-btn"
+                title="Teach Bolo your preferred spelling for a misrecognized word"
+              >
+                <span>💡 Teach Word</span>
               </button>
 
               <button

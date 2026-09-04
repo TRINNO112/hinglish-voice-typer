@@ -29,6 +29,10 @@ const testCases = [
   {
     input: 'प्रॉब्लम सॉल्व हो गई प्रोजेक्ट अपडेट कर दिया',
     expectedKeywords: ['problem', 'solve', 'ho', 'gayi', 'project', 'update', 'kar', 'diya']
+  },
+  {
+    input: 'उम्मीद करता हूँ इस बार यह ढंग से काम करेगा और कुछ इंग्लिश शब्द भी ट्राई करने चाहिए वेल मैं जानता था ऐसा ही कुछ होगा और देख सकते हैं आपकी क्या हो रहा है इसके साथ हवा बन चुका है',
+    expectedKeywords: ['ummeed', 'karta', 'hoon', 'english', 'bhi', 'try', 'karne', 'chahiye', 'well', 'jaanta', 'hi', 'dekh', 'sakte', 'aapki', 'iske', 'hawa']
   }
 ];
 
