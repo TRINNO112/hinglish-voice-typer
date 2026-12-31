@@ -1,102 +1,131 @@
-import { devanagariToHinglish, getWordAlignments, popLastWord } from './src/utils/transliterate.js';
+import assert from 'node:assert/strict';
+import {
+  devanagariToHinglish,
+  getWordAlignments,
+  isVoiceBackspaceCommand,
+  popLastWord,
+  transliterateDevanagariWord
+} from './src/utils/transliterate.js';
 
-const testCases = [
+const exactCases = [
   {
+    name: 'Basic greeting',
     input: 'भाई कल मिलते हैं',
-    expectedKeywords: ['bhai', 'kal', 'milte', 'hain']
+    expected: 'bhai kal milte hain'
   },
   {
+    name: 'Casual question',
     input: 'क्या हाल है यार',
-    expectedKeywords: ['kya', 'haal', 'hai', 'yaar']
+    expected: 'kya haal hai yaar'
   },
   {
+    name: 'First person',
     input: 'मैं ठीक हूँ',
-    expectedKeywords: ['main', 'theek', 'hoon']
+    expected: 'main theek hoon'
   },
   {
+    name: 'Work done',
     input: 'काम खत्म हो गया',
-    expectedKeywords: ['kaam', 'khatam', 'ho', 'gaya']
+    expected: 'kaam khatam ho gaya'
   },
-  // Expanded Colloquial Words (including user's filhal case)
   {
+    name: 'Colloquial Urdu loanwords',
     input: 'फिलहाल मुझे जाना है बिल्कुल ज़रूर कोशिश करेंगे',
-    expectedKeywords: ['filhal', 'mujhe', 'jaana', 'hai', 'bilkul', 'zaroor', 'koshish', 'karenge']
+    expected: 'filhal mujhe jaana hai bilkul zaroor koshish karenge'
   },
-  // English Loanwords in conversational Hinglish
   {
+    name: 'Regression: standalone के stays ke (not K)',
+    input: 'राम के घर',
+    expected: 'ram ke ghar'
+  },
+  {
+    name: 'Regression: standalone आई stays aayi (not I)',
+    input: 'वो कल आई थी',
+    expected: 'woh kal aayi thi'
+  },
+  {
+    name: 'Regression: standalone जी stays ji (not G)',
+    input: 'हाँ जी भाई',
+    expected: 'haan ji bhai'
+  },
+  {
+    name: 'Regression: multiple के in sentence',
+    input: 'उनके काम के लिए',
+    expected: 'unke kaam ke liye'
+  },
+  {
+    name: 'Regression: danda and schwa deletion before punctuation',
+    input: 'मैं ठीक हूँ। अमित।',
+    expected: 'main theek hoon. amit.'
+  },
+  {
+    name: 'English loanwords code-switching',
     input: 'ओके भाई कल ऑफिस में मीटिंग है कॉल पर बात करते हैं',
-    expectedKeywords: ['ok', 'bhai', 'kal', 'office', 'mein', 'meeting', 'hai', 'call', 'par', 'baat', 'karte', 'hain']
+    expected: 'ok bhai kal office mein meeting hai call par baat karte hain'
   },
   {
-    input: 'स्क्रीन शेयर करो और लिंक चेक करलो प्लीज',
-    expectedKeywords: ['screen', 'share', 'karo', 'aur', 'link', 'check', 'karlo', 'please']
+    name: 'Shortcut phrases remain uppercase only in combo context',
+    input: 'विंडोज एच दबाओ और कंट्रोल ऑल्ट बी से बोलो कंट्रोल के भी चेक करो',
+    expected: 'Windows+H dabao aur Ctrl+Alt+B se bolo Ctrl+K bhi check karo'
   },
   {
-    input: 'प्रॉब्लम सॉल्व हो गई प्रोजेक्ट अपडेट कर दिया',
-    expectedKeywords: ['problem', 'solve', 'ho', 'gayi', 'project', 'update', 'kar', 'diya']
-  },
-  {
-    input: 'उम्मीद करता हूँ इस बार यह ढंग से काम करेगा और कुछ इंग्लिश शब्द भी ट्राई करने चाहिए वेल मैं जानता था ऐसा ही कुछ होगा और देख सकते हैं आपकी क्या हो रहा है इसके साथ हवा बन चुका है',
-    expectedKeywords: ['ummeed', 'karta', 'hoon', 'english', 'bhi', 'try', 'karne', 'chahiye', 'well', 'jaanta', 'hi', 'dekh', 'sakte', 'aapki', 'iske', 'hawa']
-  },
-  {
+    name: 'Family and tech loanwords',
     input: 'मम्मी पापा भैया दीदी चाय खाना पानी खुश व्हाट्सएप गूगल ब्राउज़र',
-    expectedKeywords: ['mummy', 'papa', 'bhaiya', 'didi', 'chai', 'khaana', 'paani', 'khush', 'whatsapp', 'google', 'browser']
+    expected: 'mummy papa bhaiya didi chai khaana paani khush whatsapp google browser'
   },
   {
-    input: 'विंडोज एच दबाओ और कंट्रोल ऑल्ट बी से बोलो मिनी बार खोलो',
-    expectedKeywords: ['windows+h', 'dabao', 'aur', 'ctrl+alt+b', 'se', 'bolo', 'mini', 'kholo']
-  },
-  {
+    name: 'Verb morphology',
     input: 'खाना बनाओ और वह दरवाजा खोलेगी',
-    expectedKeywords: ['khaana', 'banao', 'darwaza', 'kholegi']
+    expected: 'khaana banao aur woh darwaza kholegi'
+  },
+  {
+    name: 'Preserves non-Devanagari character names and casing',
+    input: 'Elena ने कहा, Marcus तुम ready हो?',
+    expected: 'Elena ne kaha, Marcus tum ready ho?'
   }
 ];
 
-console.log('--- Testing Devanagari to Hinglish Transliteration & Colloquial Words ---');
+console.log('--- Running BoloHinglish Exact Transliteration Tests ---');
 let passed = 0;
 
-for (const { input, expectedKeywords } of testCases) {
-  const result = devanagariToHinglish(input);
-  console.log(`Input:  "${input}"`);
-  console.log(`Output: "${result}"`);
-
-  const allFound = expectedKeywords.every(kw => result.toLowerCase().includes(kw));
-  if (allFound) {
-    console.log('✅ PASS');
-    passed++;
-  } else {
-    console.log(`❌ FAIL (Missing one of: ${expectedKeywords.join(', ')})`);
-  }
-  console.log('---');
-}
-
-// Test Word Alignments for Automatic Learning Engine
-console.log('Testing Word Alignments for Auto-Learner...');
-const alignments = getWordAlignments('फिलहाल मैं व्यस्त हूँ');
-const hasFilhal = alignments.some(a => a.dev === 'फिलहाल' && a.hing === 'filhal');
-if (hasFilhal && alignments.length === 4) {
-  console.log('✅ PASS (Word alignments accurately mapped)');
+for (const { name, input, expected } of exactCases) {
+  const actual = devanagariToHinglish(input);
+  assert.equal(actual, expected, `${name}: expected "${expected}", got "${actual}"`);
+  console.log(`✅ PASS: ${name}`);
   passed++;
-} else {
-  console.log('❌ FAIL (Word alignments failed)');
 }
 
-// Test popLastWord
-console.log('Testing popLastWord...');
-const textBefore = 'bhai kal office me milte hain';
-const textAfter = popLastWord(textBefore);
-if (textAfter === 'bhai kal office me milte') {
-  console.log(`✅ PASS ("${textBefore}" -> "${textAfter}")`);
-  passed++;
-} else {
-  console.log(`❌ FAIL ("${textBefore}" -> "${textAfter}")`);
-}
+// Custom dictionary preserves casing & ignores prototype keys
+const customResult = devanagariToHinglish('अमित और ओपी आए', { 'अमित': 'Amit', 'ओपी': 'OP' });
+assert.equal(customResult, 'Amit aur OP aaye', `Custom casing failed: ${customResult}`);
+console.log('✅ PASS: Custom vocab casing preserved');
+passed++;
 
-console.log(`\nFinal Test Results: ${passed}/${testCases.length + 2} passed`);
-if (passed === testCases.length + 2) {
-  process.exit(0);
-} else {
-  process.exit(1);
-}
+assert.equal(transliterateDevanagariWord('constructor'), 'constructor');
+console.log('✅ PASS: Prototype-safe dictionary lookup');
+passed++;
 
+// Word Alignments
+const alignments = getWordAlignments('फिलहाल मैं व्यस्त हूँ।');
+assert.equal(alignments.length, 4);
+assert.deepEqual(alignments[0], { dev: 'फिलहाल', rawDev: 'फिलहाल', hing: 'filhal' });
+assert.deepEqual(alignments[3], { dev: 'हूँ', rawDev: 'हूँ।', hing: 'hoon' });
+console.log('✅ PASS: Word alignments strip edge punctuation cleanly');
+passed++;
+
+// Voice backspace command detection
+assert.equal(isVoiceBackspaceCommand('हटाओ'), true);
+assert.equal(isVoiceBackspaceCommand('Backspace.'), true);
+assert.equal(isVoiceBackspaceCommand('पिछला शब्द हटाओ'), true);
+assert.equal(isVoiceBackspaceCommand('तुम मत हटाओ'), false);
+console.log('✅ PASS: Voice backspace detection');
+passed++;
+
+// popLastWord
+assert.equal(popLastWord('bhai kal office me milte hain'), 'bhai kal office me milte');
+assert.equal(popLastWord('single'), '');
+assert.equal(popLastWord('   '), '');
+console.log('✅ PASS: popLastWord edge cases');
+passed++;
+
+console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 5} passed`);

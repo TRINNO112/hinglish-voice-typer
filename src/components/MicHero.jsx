@@ -6,18 +6,22 @@ export function MicHero({
   onToggleListening,
   autoCopy,
   setAutoCopy,
-  interimHinglish
+  interimHinglish,
+  supported = true
 }) {
   return (
     <div className="mic-hero-section">
       <div className="mic-button-container">
-        {/* Dynamic Expressive pulse rings when recording */}
-        {isListening && <div className="pulse-ring ring-1" />}
-        {isListening && <div className="pulse-ring ring-2" />}
+        {isListening && <div className="pulse-ring ring-1" aria-hidden="true" />}
+        {isListening && <div className="pulse-ring ring-2" aria-hidden="true" />}
 
         <button
+          type="button"
           onClick={onToggleListening}
+          disabled={!supported}
           className={`hero-mic-btn ${isListening ? 'listening' : 'idle'}`}
+          aria-pressed={isListening}
+          aria-label={isListening ? 'Stop listening' : 'Start listening in Hindi or Hinglish'}
           title={isListening ? 'Stop Listening (Spacebar)' : 'Start Listening in Hindi/Hinglish (Spacebar)'}
         >
           <Mic size={38} className={isListening ? 'animate-mic-pulse' : ''} />
@@ -27,9 +31,8 @@ export function MicHero({
         </button>
       </div>
 
-      {/* Audio Wave Visualizer Simulation when Speaking */}
       {isListening && (
-        <div className="audio-wave-bar">
+        <div className="audio-wave-bar" aria-hidden="true">
           <span className="wave-bar bar-1" />
           <span className="wave-bar bar-2" />
           <span className="wave-bar bar-3" />
@@ -40,9 +43,8 @@ export function MicHero({
         </div>
       )}
 
-      {/* Quick Action Helpers */}
       <div className="mic-hero-footer">
-        <div className="shortcut-hint">
+        <div className="shortcut-hint desktop-only-hint">
           <kbd className="kbd-pill">SPACEBAR</kbd>
           <span>to toggle mic anytime</span>
         </div>
@@ -58,9 +60,8 @@ export function MicHero({
         </label>
       </div>
 
-      {/* Live Interim Preview Bubble */}
       {interimHinglish && (
-        <div className="interim-floating-preview">
+        <div className="interim-floating-preview" aria-live="polite">
           <span className="interim-label">Live Dictation:</span>
           <span className="interim-stream">{interimHinglish} ...</span>
         </div>

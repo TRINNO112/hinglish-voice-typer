@@ -1,51 +1,60 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useHinglishSpeech } from './hooks/useHinglishSpeech';
+import { useStoryRoom } from './hooks/useStoryRoom';
 import { Header } from './components/Header';
 import { MicHero } from './components/MicHero';
 import { OutputGrid } from './components/OutputGrid';
 import { CompactMode } from './components/CompactMode';
+import { StoryMode } from './components/StoryMode';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { CustomVocabModal } from './components/CustomVocabModal';
 import { playCopySound, playClearSound } from './utils/audio';
+import { copyToClipboard } from './utils/clipboard';
 import { devanagariToHinglish } from './utils/transliterate';
+import {
+  createDefaultScene,
+  createDialogueLine,
+  normalizeRoomCode
+} from './utils/story';
+
+function readStorage(key, fallback) {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved !== null ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function App() {
-  // Persistence states
-  const [customVocab, setCustomVocab] = useState(() => {
-    try {
-      const saved = localStorage.getItem('bolo_custom_vocab');
-      return saved ? JSON.parse(saved) : {};
-    } catch (e) {
-      return {};
+  const [customVocab, setCustomVocab] = useState(() => readStorage('bolo_custom_vocab', {}));
+  const [history, setHistory] = useState(() => readStorage('bolo_history', []));
+  const [autoCopy, setAutoCopy] = useState(() => readStorage('bolo_autocopy', true));
+  const [soundEnabled, setSoundEnabled] = useState(() => readStorage('bolo_sound', true));
+  const [appMode, setAppMode] = useState(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('room=')) {
+      return 'story';
     }
+    return readStorage('bolo_app_mode', 'story');
   });
 
-  const [history, setHistory] = useState(() => {
-    try {
-      const saved = localStorage.getItem('bolo_history');
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      return [];
-    }
+  const [scenes, setScenes] = useState(() => {
+    const saved = readStorage('bolo_story_scenes', null);
+    if (Array.isArray(saved) && saved.length > 0) return saved;
+    return [createDefaultScene('Scene 1')];
   });
 
-  const [autoCopy, setAutoCopy] = useState(() => {
-    try {
-      const saved = localStorage.getItem('bolo_autocopy');
-      return saved !== null ? JSON.parse(saved) : true;
-    } catch (e) {
-      return true;
-    }
+  const [activeSceneId, setActiveSceneId] = useState(() => {
+    const saved = readStorage('bolo_active_scene_id', '');
+    return saved;
   });
 
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    try {
-      const saved = localStorage.getItem('bolo_sound');
-      return saved !== null ? JSON.parse(saved) : true;
-    } catch (e) {
-      return true;
-    }
-  });
+  const activeScene = scenes.find((s) => s.id === activeSceneId) || scenes[0];
+
+  const [activeSpeakerId, setActiveSpeakerId] = useState(() =>
+    readStorage('bolo_active_speaker_id', 'author-1')
+  );
+  const [activeEmotion, setActiveEmotion] = useState('neutral');
 
   const [isCompact, setIsCompact] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -53,63 +62,310 @@ export function App() {
     }
     return false;
   });
+
   const [historyOpen, setHistoryOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [teachHindi, setTeachHindi] = useState('');
   const [teachHinglish, setTeachHinglish] = useState('');
   const [toastMessage, setToastMessage] = useState('');
   const [copied, setCopied] = useState(false);
+  const [lastFinalChunk, setLastFinalChunk] = useState(null);
 
-  // Sync settings
+  const toastTimerRef = useRef(null);
+  const compactSeqRef = useRef(0);
+  const autoJoinDoneRef = useRef(false);
+  const autoLearnTimerRef = useRef(null);
+
+  const appModeRef = useRef(appMode);
+  const isCompactRef = useRef(isCompact);
+  const activeSceneRef = useRef(activeScene);
+  const activeSpeakerIdRef = useRef(activeSpeakerId);
+  const activeEmotionRef = useRef(activeEmotion);
+
+  useEffect(() => { appModeRef.current = appMode; }, [appMode]);
+  useEffect(() => { isCompactRef.current = isCompact; }, [isCompact]);
+  useEffect(() => { activeSceneRef.current = activeScene; }, [activeScene]);
+  useEffect(() => { activeSpeakerIdRef.current = activeSpeakerId; }, [activeSpeakerId]);
+  useEffect(() => { activeEmotionRef.current = activeEmotion; }, [activeEmotion]);
+
+  // Keep activeSpeakerId valid if scenes switch
   useEffect(() => {
-    localStorage.setItem('bolo_custom_vocab', JSON.stringify(customVocab));
+    if (activeScene?.speakers?.length && !activeScene.speakers.some((s) => s.id === activeSpeakerId)) {
+      setActiveSpeakerId(activeScene.speakers[0].id);
+    }
+  }, [activeScene, activeSpeakerId]);
+
+  // Persist to localStorage
+  useEffect(() => {
+    try { localStorage.setItem('bolo_custom_vocab', JSON.stringify(customVocab)); } catch {}
   }, [customVocab]);
-
   useEffect(() => {
-    localStorage.setItem('bolo_history', JSON.stringify(history));
+    try { localStorage.setItem('bolo_history', JSON.stringify(history)); } catch {}
   }, [history]);
-
   useEffect(() => {
-    localStorage.setItem('bolo_autocopy', JSON.stringify(autoCopy));
+    try { localStorage.setItem('bolo_autocopy', JSON.stringify(autoCopy)); } catch {}
   }, [autoCopy]);
-
   useEffect(() => {
-    localStorage.setItem('bolo_sound', JSON.stringify(soundEnabled));
+    try { localStorage.setItem('bolo_sound', JSON.stringify(soundEnabled)); } catch {}
   }, [soundEnabled]);
+  useEffect(() => {
+    try { localStorage.setItem('bolo_app_mode', JSON.stringify(appMode)); } catch {}
+  }, [appMode]);
+  useEffect(() => {
+    try { localStorage.setItem('bolo_story_scenes', JSON.stringify(scenes)); } catch {}
+  }, [scenes]);
+  useEffect(() => {
+    if (activeScene?.id) {
+      try { localStorage.setItem('bolo_active_scene_id', JSON.stringify(activeScene.id)); } catch {}
+    }
+  }, [activeScene?.id]);
+  useEffect(() => {
+    try { localStorage.setItem('bolo_active_speaker_id', JSON.stringify(activeSpeakerId)); } catch {}
+  }, [activeSpeakerId]);
 
-  // Mini Window Auto-resize & Styling (Windows Voice Typing Card)
+  // Mini Window styling
   useEffect(() => {
     if (isCompact) {
-      document.title = 'BoloHinglish Voice Typing (Win+H)';
+      document.title = 'BoloHinglish Mini Voice Bar';
       document.body.classList.add('compact-viewport');
       try {
-        window.resizeTo(260, 160);
-      } catch (e) {}
+        window.resizeTo(280, 185);
+      } catch {}
     } else {
-      document.title = 'BoloHinglish - Voice Typer Studio';
+      document.title = appMode === 'story'
+        ? 'BoloHinglish — Two-Author Story Studio'
+        : 'BoloHinglish — Romanized Hindi Voice Typer';
       document.body.classList.remove('compact-viewport');
     }
-  }, [isCompact]);
+  }, [isCompact, appMode]);
 
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
-    setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage('');
     }, 2800);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (autoLearnTimerRef.current) clearTimeout(autoLearnTimerRef.current);
+    };
+  }, []);
+
   const addHistoryItem = useCallback((text) => {
     if (!text || !text.trim()) return;
-    setHistory(prev => {
-      if (prev.length > 0 && prev[0].text === text.trim()) return prev;
-      const newItem = {
-        id: Date.now().toString(),
-        text: text.trim(),
-        timestamp: new Date().toISOString()
-      };
-      return [newItem, ...prev.slice(0, 49)];
+    setHistory((prev) => {
+      const cleaned = text.trim();
+      if (prev.length > 0 && prev[0].text === cleaned) return prev;
+      return [
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          text: cleaned,
+          timestamp: new Date().toISOString()
+        },
+        ...prev.slice(0, 49)
+      ];
     });
   }, []);
+
+  // Update active scene helper
+  const updateActiveScene = useCallback((updater) => {
+    const targetId = activeSceneRef.current?.id;
+    setScenes((prev) =>
+      prev.map((scene) => {
+        if (scene.id !== targetId) return scene;
+        const next = updater(scene);
+        return { ...next, updatedAt: new Date().toISOString() };
+      })
+    );
+  }, []);
+
+  // Remote collaboration room (PeerJS + BroadcastChannel)
+  const room = useStoryRoom({
+    getSnapshot: () => activeSceneRef.current,
+    onRemoteEvent: (message) => {
+      const { type, data } = message;
+      if (type === 'SCENE_SYNC' && data?.scene) {
+        updateActiveScene((scene) => ({
+          ...scene,
+          title: data.scene.title || scene.title,
+          speakers: Array.isArray(data.scene.speakers) && data.scene.speakers.length > 0
+            ? data.scene.speakers
+            : scene.speakers,
+          lines: Array.isArray(data.scene.lines) ? data.scene.lines : scene.lines
+        }));
+        showToast('Synced live scene from co-author!');
+      } else if (type === 'LINE_ADD' && data?.line) {
+        updateActiveScene((scene) => {
+          if (scene.lines.some((l) => l.id === data.line.id)) return scene;
+          return { ...scene, lines: [...scene.lines, data.line] };
+        });
+      } else if (type === 'LINE_UPDATE' && data?.lineId && data?.patch) {
+        updateActiveScene((scene) => ({
+          ...scene,
+          lines: scene.lines.map((l) => (l.id === data.lineId ? { ...l, ...data.patch } : l))
+        }));
+      } else if (type === 'LINE_DELETE' && data?.lineId) {
+        updateActiveScene((scene) => ({
+          ...scene,
+          lines: scene.lines.filter((l) => l.id !== data.lineId)
+        }));
+      } else if (type === 'SCENE_CLEAR') {
+        updateActiveScene((scene) => ({ ...scene, lines: [] }));
+      } else if (type === 'SCENE_TITLE' && typeof data?.title === 'string') {
+        updateActiveScene((scene) => ({ ...scene, title: data.title }));
+      } else if (type === 'SPEAKERS_SYNC' && Array.isArray(data?.speakers)) {
+        updateActiveScene((scene) => ({ ...scene, speakers: data.speakers }));
+      }
+    }
+  });
+
+  const roomRef = useRef(room);
+  useEffect(() => { roomRef.current = room; }, [room]);
+
+  // Auto-join room from ?room=CODE URL when opening invite link
+  useEffect(() => {
+    if (autoJoinDoneRef.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const code = normalizeRoomCode(params.get('room') || '');
+    if (code && code.length >= 4) {
+      autoJoinDoneRef.current = true;
+      setAppMode('story');
+      room.joinRoom(code);
+      // Default joining author to Author 2 for smooth two-device enactment
+      setActiveSpeakerId('author-2');
+      showToast(`Joining Story Room ${code}...`);
+    }
+  }, [room, showToast]);
+
+  const handleAddLine = useCallback(({ text, devanagari = '', speakerId, speakerName, emotion }) => {
+    if (!text || !text.trim()) return;
+    const scene = activeSceneRef.current;
+    const speakers = scene?.speakers || [];
+    const chosenSpeaker = speakers.find((s) => s.id === (speakerId || activeSpeakerIdRef.current)) || speakers[0];
+    const line = createDialogueLine({
+      speakerId: chosenSpeaker?.id || 'author-1',
+      speakerName: speakerName || chosenSpeaker?.name || 'Author 1',
+      emotion: emotion || activeEmotionRef.current || 'neutral',
+      text: text.trim(),
+      devanagari
+    });
+
+    updateActiveScene((prev) => ({
+      ...prev,
+      lines: [...prev.lines, line]
+    }));
+    addHistoryItem(`${line.speakerName}: ${line.text}`);
+    roomRef.current.broadcastEvent('LINE_ADD', { line });
+  }, [updateActiveScene, addHistoryItem]);
+
+  const handleUpdateLine = useCallback((lineId, patch) => {
+    updateActiveScene((prev) => ({
+      ...prev,
+      lines: prev.lines.map((l) => (l.id === lineId ? { ...l, ...patch } : l))
+    }));
+    roomRef.current.broadcastEvent('LINE_UPDATE', { lineId, patch });
+  }, [updateActiveScene]);
+
+  const handleDeleteLine = useCallback((lineId) => {
+    updateActiveScene((prev) => ({
+      ...prev,
+      lines: prev.lines.filter((l) => l.id !== lineId)
+    }));
+    roomRef.current.broadcastEvent('LINE_DELETE', { lineId });
+  }, [updateActiveScene]);
+
+  const handleUndoLastLine = useCallback(() => {
+    const lines = activeSceneRef.current?.lines || [];
+    if (lines.length === 0) return;
+    const last = lines[lines.length - 1];
+    handleDeleteLine(last.id);
+    if (soundEnabled) playClearSound();
+    showToast('Removed last dialogue line.');
+  }, [handleDeleteLine, soundEnabled, showToast]);
+
+  const handleClearScene = useCallback(() => {
+    if (!activeSceneRef.current?.lines?.length) return;
+    if (!window.confirm('Clear all dialogue lines in this scene?')) return;
+    updateActiveScene((prev) => ({ ...prev, lines: [] }));
+    roomRef.current.broadcastEvent('SCENE_CLEAR');
+    if (soundEnabled) playClearSound();
+    showToast('Cleared scene.');
+  }, [updateActiveScene, soundEnabled, showToast]);
+
+  const handleRenameScene = useCallback((title) => {
+    updateActiveScene((prev) => ({ ...prev, title }));
+    roomRef.current.broadcastEvent('SCENE_TITLE', { title });
+  }, [updateActiveScene]);
+
+  const handleCreateScene = useCallback(() => {
+    const nextNum = scenes.length + 1;
+    const newScene = createDefaultScene(`Scene ${nextNum}`);
+    setScenes((prev) => [...prev, newScene]);
+    setActiveSceneId(newScene.id);
+    setActiveSpeakerId('author-1');
+    setActiveEmotion('neutral');
+    showToast(`Created ${newScene.title}`);
+  }, [scenes.length, showToast]);
+
+  const handleRenameSpeaker = useCallback((speakerId, newName) => {
+    const scene = activeSceneRef.current;
+    if (!scene) return;
+    const updatedSpeakers = scene.speakers.map((s) =>
+      s.id === speakerId ? { ...s, name: newName } : s
+    );
+    updateActiveScene((prev) => ({
+      ...prev,
+      speakers: updatedSpeakers,
+      lines: prev.lines.map((l) => (l.speakerId === speakerId ? { ...l, speakerName: newName } : l))
+    }));
+    roomRef.current.broadcastEvent('SPEAKERS_SYNC', { speakers: updatedSpeakers });
+    showToast(`Renamed role to "${newName}"`);
+  }, [updateActiveScene, showToast]);
+
+  const handleAddSpeaker = useCallback((name, color) => {
+    const scene = activeSceneRef.current;
+    if (!scene) return;
+    const newSpeaker = {
+      id: `role-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      color,
+      slot: String(scene.speakers.length + 1)
+    };
+    const updatedSpeakers = [...scene.speakers, newSpeaker];
+    updateActiveScene((prev) => ({ ...prev, speakers: updatedSpeakers }));
+    setActiveSpeakerId(newSpeaker.id);
+    roomRef.current.broadcastEvent('SPEAKERS_SYNC', { speakers: updatedSpeakers });
+    showToast(`Added "${name}"`);
+  }, [updateActiveScene, showToast]);
+
+  const handleUtteranceFinalized = useCallback(({ devanagari, hinglish }) => {
+    if (isCompactRef.current) {
+      compactSeqRef.current += 1;
+      setLastFinalChunk({ seq: compactSeqRef.current, text: hinglish });
+      addHistoryItem(hinglish);
+      return;
+    }
+
+    if (appModeRef.current === 'story') {
+      handleAddLine({
+        text: hinglish,
+        devanagari,
+        speakerId: activeSpeakerIdRef.current,
+        emotion: activeEmotionRef.current
+      });
+    }
+  }, [handleAddLine, addHistoryItem]);
+
+  const handleVoiceBackspace = useCallback(() => {
+    if (appModeRef.current === 'story' && !isCompactRef.current) {
+      handleUndoLastLine();
+      return;
+    }
+    showToast('Removed last word');
+  }, [handleUndoLastLine, showToast]);
 
   const {
     isListening,
@@ -119,89 +375,88 @@ export function App() {
     interimDevanagari,
     alignedTokens,
     supported,
+    insecureContext,
     errorStatus,
     toggleListening,
+    backspaceLastWord,
     clearAll,
     setFinalHinglish,
     setFinalDevanagari
   } = useHinglishSpeech({
     customVocab,
-    autoCopy,
+    autoCopy: !isCompact && appMode === 'typer' && autoCopy,
     soundEnabled,
-    onAutoCopy: (text) => {
-      showToast('⚡ Auto-Copied Hinglish to Clipboard!');
+    onAutoCopy: () => {
+      showToast('Auto-copied Romanized Hindi to clipboard!');
     },
     onAddHistory: (text) => {
       addHistoryItem(text);
-    }
+    },
+    onUtteranceFinalized: handleUtteranceFinalized,
+    onVoiceBackspace: handleVoiceBackspace
   });
 
-  // Zero-Friction Automatic Learning Engine
-  const autoLearnTimerRef = React.useRef(null);
+  // Broadcast live interim speech to co-author when in a Story Room
+  useEffect(() => {
+    if (!room.isInRoom || appMode !== 'story') return;
+    const speaker = activeScene?.speakers?.find((s) => s.id === activeSpeakerId);
+    if (isListening || interimHinglish) {
+      room.broadcastEvent('LIVE_STATUS', {
+        active: Boolean(interimHinglish || isListening),
+        speakerName: speaker?.name || 'Author 1',
+        text: interimHinglish
+      });
+    } else {
+      room.broadcastEvent('LIVE_STATUS', { active: false });
+    }
+  }, [room.isInRoom, appMode, isListening, interimHinglish, activeScene, activeSpeakerId]);
 
+  // Safe auto-learner: only learns when word count matches AND exactly one word changed
   const handleHinglishChange = useCallback((newText) => {
     setFinalHinglish(newText);
 
     if (autoLearnTimerRef.current) clearTimeout(autoLearnTimerRef.current);
 
-    // Debounce to allow user to finish typing their correction
     autoLearnTimerRef.current = setTimeout(() => {
       if (!alignedTokens || alignedTokens.length === 0) return;
 
       const newWords = newText.trim().split(/\s+/).filter(Boolean);
-      const expectedWords = alignedTokens.map(t => t.hing);
+      if (newWords.length !== alignedTokens.length) return;
 
-      // 1. Equal word count: 1-to-1 position check
-      if (newWords.length === expectedWords.length) {
-        for (let i = 0; i < newWords.length; i++) {
-          const expected = expectedWords[i].toLowerCase();
-          const actual = newWords[i].toLowerCase();
-          const token = alignedTokens[i];
-
-          if (expected !== actual && actual.length > 0 && /^[a-zA-Z]+$/.test(actual)) {
-            if (customVocab[token.dev] !== actual) {
-              setCustomVocab(prev => ({
-                ...prev,
-                [token.dev]: actual
-              }));
-              showToast(`⚡ Auto-Learned: "${token.dev}" ➔ "${actual}"!`);
-              break;
-            }
-          }
-        }
-      } else if (newWords.length > 0 && expectedWords.length > 0) {
-        // 2. Different length (user added/removed space): scan aligned tokens
-        for (let i = 0; i < Math.min(newWords.length, alignedTokens.length); i++) {
-          const actual = newWords[i].toLowerCase();
-          const expected = alignedTokens[i].hing.toLowerCase();
-          const token = alignedTokens[i];
-
-          if (expected !== actual && actual.length > 1 && /^[a-zA-Z]+$/.test(actual)) {
-            if (customVocab[token.dev] !== actual) {
-              setCustomVocab(prev => ({
-                ...prev,
-                [token.dev]: actual
-              }));
-              showToast(`⚡ Auto-Learned: "${token.dev}" ➔ "${actual}"!`);
-              break;
-            }
-          }
+      const diffs = [];
+      for (let i = 0; i < newWords.length; i++) {
+        const expected = alignedTokens[i].hing.replace(/[.,!?;:।॥"'()[\]{}]/g, '');
+        const actual = newWords[i].replace(/[.,!?;:।॥"'()[\]{}]/g, '');
+        if (expected !== actual && actual.length > 0 && /^[a-zA-Z][a-zA-Z0-9'-]*$/.test(actual)) {
+          diffs.push({ dev: alignedTokens[i].dev, actual });
         }
       }
-    }, 850);
+
+      if (diffs.length === 1) {
+        const { dev, actual } = diffs[0];
+        if (dev && /[\u0900-\u097F]/.test(dev) && customVocab[dev] !== actual) {
+          setCustomVocab((prev) => ({
+            ...prev,
+            [dev]: actual
+          }));
+          showToast(`Auto-learned: "${dev}" → "${actual}"`);
+        }
+      }
+    }, 900);
   }, [alignedTokens, customVocab, setFinalHinglish, showToast]);
 
-  const handleCopy = useCallback((text) => {
+  const handleCopy = useCallback(async (text) => {
     if (!text) return;
-    navigator.clipboard.writeText(text).then(() => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
       if (soundEnabled) playCopySound();
       setCopied(true);
-      showToast('📋 Copied Hinglish to Clipboard!');
+      showToast('Copied Romanized Hindi to clipboard!');
       addHistoryItem(text);
       setTimeout(() => setCopied(false), 1600);
-    }).catch(err => {
-      console.error('Clipboard copy failed:', err);
-    });
+    } else {
+      showToast('Copy blocked by browser — select text manually.');
+    }
   }, [soundEnabled, showToast, addHistoryItem]);
 
   const handleClear = useCallback(() => {
@@ -210,12 +465,20 @@ export function App() {
     showToast('Cleared transcript!');
   }, [clearAll, soundEnabled, showToast]);
 
-  const handleAppendFromHistory = useCallback((text) => {
-    setFinalHinglish(prev => (prev ? `${prev} ${text}` : text));
-    showToast('Inserted from history!');
-  }, [setFinalHinglish, showToast]);
+  const handleInsertFromHistory = useCallback((text) => {
+    if (appMode === 'story') {
+      handleAddLine({
+        text,
+        speakerId: activeSpeakerId,
+        emotion: activeEmotion
+      });
+      showToast('Inserted line into active scene!');
+    } else {
+      setFinalHinglish((prev) => (prev ? `${prev} ${text}` : text));
+      showToast('Inserted from history!');
+    }
+  }, [appMode, handleAddLine, activeSpeakerId, activeEmotion, setFinalHinglish, showToast]);
 
-  // Two-way synchronization when editing Devanagari directly
   const handleDevanagariChange = useCallback((newDevText) => {
     setFinalDevanagari(newDevText);
     const transliterated = devanagariToHinglish(newDevText, customVocab);
@@ -226,7 +489,7 @@ export function App() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       const tag = document.activeElement?.tagName?.toLowerCase();
-      const isInput = tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable;
+      const isInput = tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable;
       if (e.code === 'Space' && !isInput && !historyOpen && !vocabOpen) {
         e.preventDefault();
         toggleListening();
@@ -238,25 +501,22 @@ export function App() {
 
   return (
     <div className={`app-container theme-expressive ${isCompact ? 'compact-window' : ''}`}>
-      {/* Compact Mode Float Bar */}
       {isCompact ? (
         <CompactMode
           isListening={isListening}
           onToggleListening={toggleListening}
+          lastFinalChunk={lastFinalChunk}
           finalHinglish={finalHinglish}
           interimHinglish={interimHinglish}
-          onClear={handleClear}
           onOpenSettings={() => setVocabOpen(true)}
           onExpand={() => setIsCompact(false)}
         />
       ) : (
         <div className="main-wrapper">
-
-          {/* Header */}
           <Header
+            appMode={appMode}
+            setAppMode={setAppMode}
             isListening={isListening}
-            autoCopy={autoCopy}
-            setAutoCopy={setAutoCopy}
             soundEnabled={soundEnabled}
             setSoundEnabled={setSoundEnabled}
             isCompact={isCompact}
@@ -266,76 +526,113 @@ export function App() {
             historyCount={history.length}
           />
 
-          {/* Error / Browser Notice Banner */}
+          {insecureContext && (
+            <div className="error-banner" role="alert">
+              Microphone access requires <strong>HTTPS</strong> on phones and remote devices. Deploy to <strong>Netlify</strong> (or open on <code>localhost</code>) to enable voice capture.
+            </div>
+          )}
+
           {!supported && (
-            <div className="error-banner">
-              ⚠️ Web Speech API is not supported in this browser. Please open in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>.
-            </div>
-          )}
-          {errorStatus && (
-            <div className="error-banner">
-              ⚠️ {errorStatus}
+            <div className="error-banner" role="alert">
+              Built-in voice recognition isn&apos;t supported in this browser (e.g., Firefox). Use <strong>Chrome/Edge</strong> or <strong>Safari</strong> for live mic — or type/paste Hindi (Devanagari) below to convert offline!
             </div>
           )}
 
-          {/* Hero Mic Section */}
-          <MicHero
-            isListening={isListening}
-            onToggleListening={toggleListening}
-            autoCopy={autoCopy}
-            setAutoCopy={setAutoCopy}
-            interimHinglish={interimHinglish}
-          />
-
-          {/* Dual Stream Output Grid */}
-          <OutputGrid
-            finalHinglish={finalHinglish}
-            interimHinglish={interimHinglish}
-            finalDevanagari={finalDevanagari}
-            interimDevanagari={interimDevanagari}
-            onHinglishChange={handleHinglishChange}
-            onDevanagariChange={handleDevanagariChange}
-            onTeachWord={(dev, hing) => {
-              setTeachHindi(dev);
-              setTeachHinglish(hing);
-              setVocabOpen(true);
-            }}
-            onCopy={handleCopy}
-            onClear={handleClear}
-            copied={copied}
-          />
-
-          {/* Explanatory Cards & Shortcuts */}
-          <div className="tips-container">
-            <div className="tip-box highlight-box">
-              <div className="tip-title">⚡ 250+ English Loanwords Supported</div>
-              <div>
-                Common English words spoken in Hindi (*call, meeting, office, check, link, screen, code, problem, ok, bro, please, thanks*) are automatically preserved in clean Latin spelling!
-              </div>
+          {errorStatus && supported && (
+            <div className="error-banner" role="alert">
+              {errorStatus}
             </div>
+          )}
 
-            <div className="tip-box">
-              <div className="tip-title">⌫ Smart Voice & Button Backspace</div>
-              <div>
-                Say <code>"Backspace"</code> or <code>"Hatao"</code> into the mic or click <strong>⌫ Backspace Word</strong> to erase the last word from both Hinglish and Devanagari in real-time.
+          {appMode === 'story' ? (
+            <StoryMode
+              scenes={scenes}
+              activeScene={activeScene}
+              onSelectScene={setActiveSceneId}
+              onCreateScene={handleCreateScene}
+              onRenameScene={handleRenameScene}
+              onClearScene={handleClearScene}
+              activeSpeakerId={activeSpeakerId}
+              onSelectSpeaker={setActiveSpeakerId}
+              onRenameSpeaker={handleRenameSpeaker}
+              onAddSpeaker={handleAddSpeaker}
+              activeEmotion={activeEmotion}
+              onSelectEmotion={setActiveEmotion}
+              onAddLine={handleAddLine}
+              onUpdateLine={handleUpdateLine}
+              onDeleteLine={handleDeleteLine}
+              onUndoLastLine={handleUndoLastLine}
+              isListening={isListening}
+              onToggleListening={toggleListening}
+              interimHinglish={interimHinglish}
+              interimDevanagari={interimDevanagari}
+              customVocab={customVocab}
+              speechSupported={supported}
+              room={room}
+              onToast={showToast}
+            />
+          ) : (
+            <>
+              <MicHero
+                isListening={isListening}
+                onToggleListening={toggleListening}
+                autoCopy={autoCopy}
+                setAutoCopy={setAutoCopy}
+                interimHinglish={interimHinglish}
+                supported={supported}
+              />
+
+              <OutputGrid
+                finalHinglish={finalHinglish}
+                interimHinglish={interimHinglish}
+                finalDevanagari={finalDevanagari}
+                interimDevanagari={interimDevanagari}
+                onHinglishChange={handleHinglishChange}
+                onDevanagariChange={handleDevanagariChange}
+                onBackspaceWord={() => {
+                  backspaceLastWord();
+                  showToast('Removed last word');
+                }}
+                onTeachWord={(dev, hing) => {
+                  setTeachHindi(dev);
+                  setTeachHinglish(hing);
+                  setVocabOpen(true);
+                }}
+                onCopy={handleCopy}
+                onClear={handleClear}
+                copied={copied}
+              />
+
+              <div className="tips-container">
+                <div className="tip-box highlight-box">
+                  <div className="tip-title">5,300+ Words &amp; Loanwords</div>
+                  <div>
+                    Everyday English words spoken in Hindi (<em>call, meeting, office, check, link, screen, code, problem, please, thanks</em>) stay cleanly spelled in Latin script while core Hindi words like <code>ke</code>, <code>aayi</code>, and <code>ji</code> stay accurate.
+                  </div>
+                </div>
+
+                <div className="tip-box">
+                  <div className="tip-title">Voice &amp; Button Backspace</div>
+                  <div>
+                    Say <code>&quot;Backspace&quot;</code> or <code>&quot;Hatao&quot;</code> or tap <strong>Backspace Word</strong> to remove the last word from both Romanized Hindi and Devanagari in real time.
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            </>
+          )}
         </div>
       )}
 
-      {/* History Slide-over Drawer */}
       <HistoryDrawer
         isOpen={historyOpen}
         onClose={() => setHistoryOpen(false)}
         history={history}
         onCopyText={handleCopy}
-        onAppendText={handleAppendFromHistory}
+        onAppendText={handleInsertFromHistory}
         onClearHistory={() => setHistory([])}
-        onDeleteItem={(id) => setHistory(prev => prev.filter(item => item.id !== id))}
+        onDeleteItem={(id) => setHistory((prev) => prev.filter((item) => item.id !== id))}
       />
 
-      {/* Custom Vocabulary Modal */}
       <CustomVocabModal
         isOpen={vocabOpen}
         onClose={() => {
@@ -349,9 +646,8 @@ export function App() {
         initialHinglish={teachHinglish}
       />
 
-      {/* Toast Notification (Studio mode only) */}
       {!isCompact && toastMessage && (
-        <div className="toast-notification">
+        <div className="toast-notification" role="status" aria-live="polite">
           {toastMessage}
         </div>
       )}

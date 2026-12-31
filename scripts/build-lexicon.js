@@ -463,18 +463,12 @@ thematicLexicon.forEach(([d, h]) => {
 // 4. ENGLISH LOANWORDS, TECH, APPS, SHORTCUT KEYS
 // ==========================================
 const techAndShortcuts = [
-  // Shortcut keys & Letters spoken in Hindi
-  ['एच', 'H'], ['एज', 'edge'], ['विंडो', 'window'], ['विंडोज', 'windows'],
+  // Shortcut keys spoken in Hindi (kept lowercase; combos handled contextually in transliterate.js)
+  ['एज', 'edge'], ['विंडो', 'window'], ['विंडोज', 'windows'],
   ['कंट्रोल', 'control'], ['ऑल्ट', 'alt'], ['शिफ्ट', 'shift'], ['स्पेस', 'space'],
   ['एंटर', 'enter'], ['टैब', 'tab'], ['एस्केप', 'esc'], ['बैकस्पेस', 'backspace'],
   ['डिलीट', 'delete'], ['इंसर्ट', 'insert'], ['होम', 'home'], ['एंड', 'end'],
   ['पेजअप', 'pageup'], ['पेजडाउन', 'pagedown'], ['कैप्स', 'caps'], ['शॉर्टकट', 'shortcut'],
-
-  // English letters pronounced in Hindi
-  ['ए', 'A'], ['बी', 'B'], ['सी', 'C'], ['डी', 'D'], ['ई', 'E'], ['एफ', 'F'],
-  ['जी', 'G'], ['आई', 'I'], ['जे', 'J'], ['के', 'K'], ['एल', 'L'], ['एम', 'M'],
-  ['एन', 'N'], ['ओ', 'O'], ['पी', 'P'], ['क्यू', 'Q'], ['आर', 'R'], ['एस', 'S'],
-  ['टी', 'T'], ['यू', 'U'], ['वी', 'V'], ['डब्ल्यू', 'W'], ['एक्स', 'X'], ['वाई', 'Y'], ['जेड', 'Z'],
 
   // Tech Giants & Apps
   ['गूगल', 'google'], ['माइक्रोसॉफ्ट', 'microsoft'], ['एप्पल', 'apple'],

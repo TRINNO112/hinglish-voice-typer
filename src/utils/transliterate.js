@@ -133,7 +133,7 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'नमस्ते': 'namaste', 'शुक्रिया': 'shukriya', 'धन्यवाद': 'dhanyawad', 'अलविदा': 'alvida',
 
   // ⚡ Everyday English Loanwords spoken in conversational Hinglish
-  'ओके': 'ok', 'ओकेय': 'okay', 'ओक': 'ok', 'के': 'ke', 'क': 'k',
+  'ओके': 'ok', 'ओकेय': 'okay', 'ओक': 'ok',
   'हाय': 'hi', 'हेलो': 'hello', 'बाय': 'bye', 'टाटा': 'tata',
   'यस': 'yes', 'नो': 'no', 'नाइस': 'nice', 'कूल': 'cool', 'सुपर': 'super',
   'ग्रेट': 'great', 'परफेक्ट': 'perfect', 'ब्रो': 'bro', 'डूड': 'dude', 'गाइस': 'guys',
@@ -176,7 +176,7 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'पति': 'pati', 'पत्नी': 'patni', 'सास': 'saas', 'ससुर': 'sasur',
 
   // Food, Dining & Daily Life
-  'खाना': 'khaana', 'पानी': 'paani', 'चाय': 'chai', 'कॉफ़ी': 'coffee', 'कॉफी': 'coffee',
+  'खाना': 'khaana', 'चाय': 'chai', 'कॉफ़ी': 'coffee', 'कॉफी': 'coffee',
   'दूध': 'doodh', 'रोटी': 'roti', 'चावल': 'chawal', 'दाल': 'daal', 'सब्जी': 'sabji', 'सब्ज़ी': 'sabzi',
   'नाश्ता': 'nashta', 'लंच': 'lunch', 'डिनर': 'dinner', 'भूख': 'bhookh', 'प्यास': 'pyaas',
   'मीठा': 'meetha', 'तीखा': 'teekha', 'नमक': 'namak', 'चीनी': 'cheeni',
@@ -251,22 +251,17 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
 
   // Daily Life & Travel
   'कार': 'car', 'बाइक': 'bike', 'ट्रैफिक': 'traffic', 'रोड': 'road', 'बस': 'bus',
-  'ट्रेन': 'train', 'फ्लाइट': 'flight', 'टिकट': 'ticket', 'होटल': 'hotel',
+  'ट्रेन': 'train', 'फ्लाइट': 'flight', 'टिकट': 'ticket',
   'बिल': 'bill', 'कैश': 'cash', 'कार्ड': 'card', 'पेमेंट': 'payment',
   'गेम': 'game', 'म्यूजिक': 'music', 'वीडियो': 'video', 'मूवी': 'movie',
   'फोटो': 'photo', 'पिक': 'pic', 'पोस्ट': 'post', 'स्टोरी': 'story', 'चैट': 'chat',
   'ग्रुप': 'group', 'ऑडियो': 'audio', 'वॉइस': 'voice', 'नोट': 'note',
 
-  // Keyboard Shortcuts & Windows Keys
-  'एच': 'H', 'एज': 'edge', 'विंडोज': 'Windows', 'विंडो': 'Window',
-  'कंट्रोल': 'Ctrl', 'ऑल्ट': 'Alt', 'शिफ्ट': 'Shift', 'स्पेस': 'Space',
-  'एंटर': 'Enter', 'बैकस्पेस': 'Backspace', 'डिलीट': 'Delete', 'एस्केप': 'Esc', 'मिनी': 'mini',
-
-  // Spoken English Alphabet Letters
-  'ए': 'A', 'बी': 'B', 'सी': 'C', 'डी': 'D', 'ई': 'E', 'एफ': 'F',
-  'जी': 'G', 'आई': 'I', 'जे': 'J', 'के': 'K', 'एल': 'L', 'एम': 'M',
-  'एन': 'N', 'ओ': 'O', 'पी': 'P', 'क्यू': 'Q', 'आर': 'R', 'एस': 'S',
-  'टी': 'T', 'यू': 'U', 'वी': 'V', 'डब्ल्यू': 'W', 'एक्स': 'X', 'वाई': 'Y', 'जेड': 'Z'
+  // Keyboard Keys (lowercase base forms; uppercase shortcut combos handled in SHORTCUT_PHRASES)
+  'एज': 'edge', 'विंडोज': 'windows',
+  'कंट्रोल': 'control', 'ऑल्ट': 'alt', 'शिफ्ट': 'shift', 'स्पेस': 'space',
+  'एंटर': 'enter', 'डिलीट': 'delete', 'एस्केप': 'esc', 'मिनी': 'mini',
+  'जी': 'ji'
 };
 
 // 2. Character-level Phonetic Mapping Tables
@@ -301,41 +296,77 @@ const SPECIALS = {
 };
 
 const HALANT = '्';
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const PUNCT_EDGE_RE = /^([.,/#!$%^&*;:{}=\-_`~()[\]"'“”‘’।॥]+)|([.,/#!$%^&*;:{}=\-_`~()[\]"'“”‘’।॥]+)$/g;
 
 /**
  * Phonetic Transliteration Algorithm for a single Devanagari word
  */
 export function transliterateDevanagariWord(word, customDict = {}) {
-  // Check custom vocabulary overrides first, then default dictionary
-  const cleanWord = word.trim().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, '');
-  if (customDict && customDict[cleanWord]) {
-    return customDict[cleanWord];
+  if (!word) return '';
+  const normalizedWord = word.normalize('NFC');
+  const trimmed = normalizedWord.trim();
+  if (!trimmed) return '';
+
+  const leadingMatch = trimmed.match(/^([.,/#!$%^&*;:{}=\-_`~()[\]"'“”‘’।॥]+)/);
+  const trailingMatch = trimmed.match(/([.,/#!$%^&*;:{}=\-_`~()[\]"'“”‘’।॥]+)$/);
+  const leading = leadingMatch ? leadingMatch[0] : '';
+  const trailing = trailingMatch && trailingMatch[0].length < trimmed.length ? trailingMatch[0] : '';
+  const coreWord = trimmed.replace(PUNCT_EDGE_RE, '').normalize('NFC');
+
+  if (!coreWord) {
+    return trimmed.replace(/॥/g, '.').replace(/।/g, '.');
   }
-  if (DEFAULT_HINGLISH_DICTIONARY[cleanWord]) {
-    return DEFAULT_HINGLISH_DICTIONARY[cleanWord];
+
+  const normalizedTrailing = trailing.replace(/॥/g, '.').replace(/।/g, '.');
+
+  // Check custom vocabulary overrides first (preserving user casing!), then default dictionary
+  if (customDict && hasOwn(customDict, coreWord)) {
+    return leading + customDict[coreWord] + normalizedTrailing;
+  }
+  if (hasOwn(DEFAULT_HINGLISH_DICTIONARY, coreWord)) {
+    return leading + DEFAULT_HINGLISH_DICTIONARY[coreWord] + normalizedTrailing;
   }
 
   let result = '';
-  const len = word.length;
+  const len = coreWord.length;
 
   for (let i = 0; i < len; i++) {
-    const ch = word[i];
-    const nextCh = i + 1 < len ? word[i + 1] : null;
+    const ch = coreWord[i];
+    const nextCh = i + 1 < len ? coreWord[i + 1] : null;
+
+    // Combine base consonant/letter + nukta when input isn't precomposed
+    if (nextCh === '़' && hasOwn(CONSONANTS, ch + nextCh)) {
+      const c = CONSONANTS[ch + nextCh];
+      const afterNukta = i + 2 < len ? coreWord[i + 2] : null;
+      if (afterNukta === HALANT) {
+        result += c;
+        i += 2;
+      } else if (afterNukta && hasOwn(MATRAS, afterNukta)) {
+        result += c + MATRAS[afterNukta];
+        i += 2;
+      } else {
+        const isEnd = (i + 1 === len - 1) || (i + 1 === len - 2 && (afterNukta === 'ं' || afterNukta === 'ँ'));
+        result += isEnd ? c : c + 'a';
+        i++;
+      }
+      continue;
+    }
 
     // 1. Independent Vowels
-    if (VOWELS[ch]) {
+    if (hasOwn(VOWELS, ch)) {
       result += VOWELS[ch];
       continue;
     }
 
     // 2. Consonants
-    if (CONSONANTS[ch]) {
+    if (hasOwn(CONSONANTS, ch)) {
       const c = CONSONANTS[ch];
       // Check if followed by halant (virama)
       if (nextCh === HALANT) {
         result += c;
         i++; // skip halant
-      } else if (nextCh && MATRAS[nextCh]) {
+      } else if (nextCh && hasOwn(MATRAS, nextCh)) {
         result += c + MATRAS[nextCh];
         i++; // skip matra
       } else {
@@ -347,30 +378,39 @@ export function transliterateDevanagariWord(word, customDict = {}) {
     }
 
     // 3. Special Diacritics (Anusvara, Chandrabindu)
-    if (SPECIALS[ch] !== undefined) {
+    if (hasOwn(SPECIALS, ch)) {
       result += SPECIALS[ch];
       continue;
     }
 
-    // 4. Fallback (Punctuation, English alphanumeric characters, etc.)
-    result += ch;
+    // 4. Fallback (Punctuation, English alphanumeric characters, digits, etc.)
+    result += ch === '।' || ch === '॥' ? '.' : ch;
   }
 
-  return result;
+  return leading + result + normalizedTrailing;
 }
 
 const SHORTCUT_PHRASES = [
-  // Win + H Voice Typing Shortcut variants spoken in Hindi
-  { pattern: /(?:विंडोज|विंडो)\s*(?:\+|\s*प्लस\s*)?\s*(?:एच|एज|h)(?=$|[\s.,!?;:])/gi, replace: 'Windows+H' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एच|एज|h)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+H' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:बी|b)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+Alt+B' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:सी|c)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+C' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:वी|v)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+V' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एक्स|x)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+X' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:ए|a)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+A' },
-  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:जेड|z)(?=$|[\s.,!?;:])/gi, replace: 'Ctrl+Z' },
-  { pattern: /ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:एफ\s*४|एफ\s*4|एफ\s*चार)(?=$|[\s.,!?;:])/gi, replace: 'Alt+F4' },
-  { pattern: /ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:टैब|tab)(?=$|[\s.,!?;:])/gi, replace: 'Alt+Tab' },
+  // Multi-key keyboard shortcuts spoken in Hindi (keeps single letters out of normal Hindi sentences!)
+  { pattern: /(?:विंडोज|विंडो)\s*(?:\+|\s*प्लस\s*)?\s*(?:एच|एज|h)(?=$|[\s.,!?;:।॥])/gi, replace: 'Windows+H' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:बी|b)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+Alt+B' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*शिफ्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:टी|t)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+Shift+T' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एच|एज|h)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+H' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:ए|a)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+A' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:सी|c)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+C' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एफ|f)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+F' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:के|k)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+K' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एन|n)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+N' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:पी|p)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+P' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एस|s)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+S' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:टी|t)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+T' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:वी|v)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+V' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:डब्ल्यू|w)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+W' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:एक्स|x)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+X' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:वाई|y)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+Y' },
+  { pattern: /कंट्रोल\s*(?:\+|\s*प्लस\s*)?\s*(?:जेड|z)(?=$|[\s.,!?;:।॥])/gi, replace: 'Ctrl+Z' },
+  { pattern: /ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:एफ\s*४|एफ\s*4|एफ\s*चार)(?=$|[\s.,!?;:।॥])/gi, replace: 'Alt+F4' },
+  { pattern: /ऑल्ट\s*(?:\+|\s*प्लस\s*)?\s*(?:टैब|tab)(?=$|[\s.,!?;:।॥])/gi, replace: 'Alt+Tab' },
 ];
 
 /**
@@ -379,17 +419,20 @@ const SHORTCUT_PHRASES = [
 export function devanagariToHinglish(text, customDict = {}) {
   if (!text) return '';
 
-  let normalized = text;
+  let normalized = text.normalize('NFC');
   for (const { pattern, replace } of SHORTCUT_PHRASES) {
     normalized = normalized.replace(pattern, replace);
   }
 
-  // Split into tokens preserving whitespaces and punctuations
-  const tokens = normalized.split(/(\s+|[.,!?;:])/);
+  // Split into tokens preserving whitespaces and punctuation (including Devanagari danda)
+  const tokens = normalized.split(/(\s+|[.,!?;:।॥"'()[\]{}]+)/);
 
   return tokens.map(token => {
-    if (!token || /^\s+$/.test(token) || /^[.,!?;:]$/.test(token)) {
+    if (!token || /^\s+$/.test(token)) {
       return token;
+    }
+    if (/^[.,!?;:।॥"'()[\]{}]+$/.test(token)) {
+      return token.replace(/॥/g, '.').replace(/।/g, '.');
     }
     // If token has Devanagari characters
     if (/[\u0900-\u097F]/.test(token)) {
@@ -406,16 +449,39 @@ export function devanagariToHinglish(text, customDict = {}) {
  */
 export function getWordAlignments(devanagariText, customDict = {}) {
   if (!devanagariText) return [];
-  const words = devanagariText.trim().split(/\s+/).filter(Boolean);
+  const words = devanagariText.normalize('NFC').trim().split(/\s+/).filter(Boolean);
   return words.map(devWord => {
-    const cleanDev = devWord.replace(/[.,!?;:()]/g, '');
+    const cleanDev = devWord.replace(PUNCT_EDGE_RE, '');
     const hingWord = transliterateDevanagariWord(cleanDev, customDict);
     return {
       dev: cleanDev,
       rawDev: devWord,
       hing: hingWord
     };
-  });
+  }).filter(item => item.dev.length > 0);
+}
+
+/**
+ * Checks whether an utterance is a voice backspace/undo command.
+ * Returns true if the spoken phrase solely requests erasing the last word.
+ */
+export function isVoiceBackspaceCommand(text) {
+  if (!text) return false;
+  const cleaned = text
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?;:।॥"'()[\]{}]/g, '')
+    .trim();
+  return [
+    'backspace',
+    'बैकस्पेस',
+    'hatao',
+    'हटाओ',
+    'pichhla shabd hatao',
+    'पिछला शब्द हटाओ',
+    'last word hatao'
+  ].includes(cleaned);
 }
 
 /**
@@ -428,5 +494,3 @@ export function popLastWord(text) {
   if (lastSpaceIndex === -1) return '';
   return trimmed.substring(0, lastSpaceIndex).trim();
 }
-
-

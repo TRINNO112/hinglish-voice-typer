@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Copy, Check, Trash2, ArrowUpRight, Search } from 'lucide-react';
 
 export function HistoryDrawer({
@@ -13,9 +13,18 @@ export function HistoryDrawer({
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const filtered = history.filter(item =>
+  const filtered = history.filter((item) =>
     item.text.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -29,29 +38,36 @@ export function HistoryDrawer({
     try {
       const date = new Date(isoString);
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    } catch (e) {
+    } catch {
       return '';
     }
   };
 
   return (
     <div className="drawer-overlay" onClick={onClose}>
-      <div className="drawer-content" onClick={(e) => e.stopPropagation()}>
-        
+      <div
+        className="drawer-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="history-drawer-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="drawer-header">
           <div className="drawer-title-group">
-            <h3>Utterance History</h3>
+            <h3 id="history-drawer-title">Utterance History</h3>
             <span className="drawer-count">{history.length} saved</span>
           </div>
-          <button onClick={onClose} className="drawer-close-btn">
+          <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close history drawer">
             <X size={20} />
           </button>
         </div>
 
         <div className="drawer-search-row">
           <div className="search-input-box">
-            <Search size={15} className="text-muted" />
+            <Search size={15} className="text-muted" aria-hidden="true" />
+            <label htmlFor="history-search-input" className="sr-only">Search previous utterances</label>
             <input
+              id="history-search-input"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -61,6 +77,7 @@ export function HistoryDrawer({
           </div>
           {history.length > 0 && (
             <button
+              type="button"
               onClick={onClearHistory}
               className="btn-clear-history"
               title="Clear all history"
@@ -88,6 +105,7 @@ export function HistoryDrawer({
 
                 <div className="history-item-actions">
                   <button
+                    type="button"
                     onClick={() => handleCopy(item.id, item.text)}
                     className={`history-btn ${copiedId === item.id ? 'copied' : ''}`}
                     title="Copy to clipboard"
@@ -97,21 +115,24 @@ export function HistoryDrawer({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       onAppendText(item.text);
                       onClose();
                     }}
                     className="history-btn"
-                    title="Append into active speech editor"
+                    title="Insert into editor or active scene"
                   >
                     <ArrowUpRight size={14} />
                     <span>Insert</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => onDeleteItem(item.id)}
                     className="history-btn delete"
                     title="Delete item"
+                    aria-label="Delete history item"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -120,7 +141,6 @@ export function HistoryDrawer({
             ))
           )}
         </div>
-
       </div>
     </div>
   );
