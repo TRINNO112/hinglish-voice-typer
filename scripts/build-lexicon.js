@@ -1,5 +1,5 @@
 // scripts/build-lexicon.js
-// Generates an authentic, grammatically verified 20,600+ word Hindi-to-Hinglish database
+// Generates an authentic, grammatically verified 30,700+ word Hindi-to-Hinglish database
 // Zero synthetic gibberish, zero double matras, exact colloquial spellings.
 
 import fs from 'fs';
@@ -8,6 +8,8 @@ import { fileURLToPath } from 'url';
 import loanwordsModern from './lexicon-extra/loanwords-modern.js';
 import nounsStorytelling from './lexicon-extra/nouns-storytelling.js';
 import verbsGrammar from './lexicon-extra/verbs-grammar.js';
+import dailyIdiomsRegional from './lexicon-extra/daily-idioms-regional.js';
+import englishCoreExtended from './lexicon-extra/english-core-extended.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -541,6 +543,8 @@ techAndShortcuts.forEach(([d, h]) => add(d, h));
 Object.entries(loanwordsModern).forEach(([d, h]) => add(d, h));
 Object.entries(nounsStorytelling).forEach(([d, h]) => add(d, h));
 Object.entries(verbsGrammar).forEach(([d, h]) => add(d, h));
+Object.entries(englishCoreExtended).forEach(([d, h]) => add(d, h));
+Object.entries(dailyIdiomsRegional).forEach(([d, h]) => add(d, h));
 
 // Explicit tie-breakers for ambiguous cross-module homophones
 const tieBreakers = [

@@ -54,7 +54,7 @@ npm install
 # Run exact-match transliteration & regression tests
 npm test
 
-# Rebuild the clean 20,600+ word lexicon from source
+# Rebuild the clean 30,700+ word lexicon from source
 npm run build:lexicon
 
 # Start local dev server (loopback 127.0.0.1:5178)

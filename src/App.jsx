@@ -987,7 +987,7 @@ export function App() {
 
               <div className="tips-container">
                 <div className="tip-box highlight-box">
-                  <div className="tip-title">20,600+ Words &amp; Loanwords</div>
+                  <div className="tip-title">30,700+ Words &amp; Loanwords</div>
                   <div>
                     Everyday English words spoken in Hindi (<em>call, meeting, office, check, link, screen, code, problem, please, thanks</em>) stay cleanly spelled in Latin script while core Hindi words like <code>ke</code>, <code>aayi</code>, and <code>ji</code> stay accurate.
                   </div>
