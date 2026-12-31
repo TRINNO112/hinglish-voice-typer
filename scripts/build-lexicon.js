@@ -1,10 +1,13 @@
 // scripts/build-lexicon.js
-// Generates an authentic, grammatically verified 5,000+ word Hindi-to-Hinglish database
+// Generates an authentic, grammatically verified 20,600+ word Hindi-to-Hinglish database
 // Zero synthetic gibberish, zero double matras, exact colloquial spellings.
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import loanwordsModern from './lexicon-extra/loanwords-modern.js';
+import nounsStorytelling from './lexicon-extra/nouns-storytelling.js';
+import verbsGrammar from './lexicon-extra/verbs-grammar.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,8 +17,11 @@ const dictionary = {};
 
 function add(dev, hing) {
   if (!dev || !hing) return;
-  const d = dev.trim();
-  const h = hing.trim().toLowerCase();
+  const d = String(dev).trim().normalize('NFC');
+  const h = String(hing).trim().toLowerCase();
+  if (!d || !h || /\s/.test(d) || /\s/.test(h)) return;
+  if (h.length < 2) return; // Guard against single-letter overrides
+  if (/[\u0900-\u097F]/.test(h)) return;
 
   // Strict phonetic filter: Reject any string with double/consecutive Devanagari matras (illegal in Hindi)
   if (/[\u093E-\u094C]{2,}/.test(d)) return;
@@ -530,9 +536,32 @@ const techAndShortcuts = [
 
 techAndShortcuts.forEach(([d, h]) => add(d, h));
 
-console.log(`Total Lexicon size after clean generation: ${Object.keys(dictionary).length} words.`);
+// Merge expanded authentic Hindi/Hinglish lexicon modules.
+// Priority: base -> loanwords -> nouns -> verbs (preserves colloquial Hindi & 81 schwa-deletion fixes).
+Object.entries(loanwordsModern).forEach(([d, h]) => add(d, h));
+Object.entries(nounsStorytelling).forEach(([d, h]) => add(d, h));
+Object.entries(verbsGrammar).forEach(([d, h]) => add(d, h));
 
-const fileContent = `// 5,000+ Verified Grammatically Authentic Hindi-to-Hinglish Vocabulary
+// Explicit tie-breakers for ambiguous cross-module homophones
+const tieBreakers = [
+  ['सेम', 'same'],
+  ['वाइपर', 'wiper'],
+  ['कर्नल', 'colonel'],
+  ['अवतार', 'avatar'],
+  ['चीज़', 'cheez'],
+  ['पुल', 'pul'],
+  ['पेटी', 'peti'],
+  ['काली', 'kaali'],
+  ['मील', 'meel'],
+  ['जियो', 'jiyo'],
+  ['राम', 'ram']
+];
+tieBreakers.forEach(([d, h]) => add(d, h));
+
+const totalWords = Object.keys(dictionary).length;
+console.log(`Total Lexicon size after clean generation: ${totalWords} words.`);
+
+const fileContent = `// ${totalWords.toLocaleString('en-US')}+ Verified Grammatically Authentic Hindi-to-Hinglish Vocabulary
 export default ${JSON.stringify(dictionary, null, 2)};
 `;
 fs.writeFileSync(OUTPUT_FILE, fileContent, 'utf-8');
