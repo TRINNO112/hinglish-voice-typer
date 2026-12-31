@@ -33,6 +33,7 @@ import {
   slugifyFilename
 } from '../utils/story';
 import { devanagariToHinglish } from '../utils/transliterate';
+import { detectEmotion } from '../utils/emotionDetector';
 import { canWebShare, copyToClipboard, downloadTextFile, shareText } from '../utils/clipboard';
 
 export function StoryMode({
@@ -48,6 +49,7 @@ export function StoryMode({
   onAddSpeaker,
   activeEmotion,
   onSelectEmotion,
+  lastDetection,
   onAddLine,
   onUpdateLine,
   onDeleteLine,
@@ -68,6 +70,7 @@ export function StoryMode({
   const [manualText, setManualText] = useState('');
   const [showDevanagariInScript, setShowDevanagariInScript] = useState(false);
   const [showRoomPanel, setShowRoomPanel] = useState(() => room.isInRoom);
+  const [showManualEmotions, setShowManualEmotions] = useState(false);
   const [joinInput, setJoinInput] = useState('');
   const [copiedScript, setCopiedScript] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
@@ -77,7 +80,12 @@ export function StoryMode({
   const lineCount = activeScene?.lines?.length || 0;
   const speakers = activeScene?.speakers || [];
   const activeSpeaker = speakers.find((s) => s.id === activeSpeakerId) || speakers[0];
-  const activeEmotionMeta = getEmotionMeta(activeEmotion);
+  const isAutoEmotion = activeEmotion === 'auto';
+  const activeEmotionMeta = isAutoEmotion ? null : getEmotionMeta(activeEmotion);
+  const liveInterimGuess = interimHinglish
+    ? getEmotionMeta(detectEmotion(interimHinglish, interimDevanagari).emotion)
+    : null;
+  const lastDetectionMeta = lastDetection ? getEmotionMeta(lastDetection.emotion) : null;
 
   // Auto-open room panel if user arrives via ?room=CODE
   useEffect(() => {
@@ -516,29 +524,79 @@ export function StoryMode({
         </div>
       </div>
 
-      {/* Emotion / Tone Selector */}
-      <div className="emotions-strip card-surface" aria-label="Emotion or tone for next line">
-        <div className="strip-label-row">
-          <span className="strip-label">Emotion / Delivery</span>
-          <span className="strip-hint">Tagged on your next spoken or typed line</span>
-        </div>
-        <div className="emotion-chips-row">
-          {EMOTIONS.map((emo) => {
-            const active = emo.id === activeEmotion;
-            return (
+      {/* Automatic Emotion Detection Bar (No manual selection required!) */}
+      <div className="emotions-strip auto-emotion-strip card-surface" aria-label="Automatic emotion detection">
+        <div className="auto-emotion-row">
+          <div className="auto-emotion-left">
+            <span className={`auto-emotion-badge ${isAutoEmotion ? 'on' : 'manual'}`}>
+              <Sparkles size={13} />
+              <span>{isAutoEmotion ? 'Auto Emotion: ON' : `Locked: ${activeEmotionMeta?.emoji} ${activeEmotionMeta?.label}`}</span>
+            </span>
+            <span className="strip-hint">
+              {isAutoEmotion
+                ? lastDetectionMeta
+                  ? `Last guessed: ${lastDetectionMeta.emoji} ${lastDetectionMeta.label} (${lastDetection.source})`
+                  : 'Guesses mood & punctuation from your voice tone and words locally — no API key.'
+                : 'Manual override active for next line.'}
+            </span>
+          </div>
+
+          <div className="auto-emotion-actions">
+            {!isAutoEmotion && (
               <button
-                key={emo.id}
                 type="button"
-                className={`emotion-chip ${active ? 'active' : ''}`}
-                onClick={() => onSelectEmotion(emo.id)}
-                aria-pressed={active}
+                className="chip-action-btn primary"
+                onClick={() => {
+                  onSelectEmotion('auto');
+                  setShowManualEmotions(false);
+                }}
               >
-                <span aria-hidden="true">{emo.emoji}</span>
-                <span>{emo.label}</span>
+                Back to Auto
               </button>
-            );
-          })}
+            )}
+            <button
+              type="button"
+              className="chip-action-btn"
+              onClick={() => setShowManualEmotions((v) => !v)}
+              aria-expanded={showManualEmotions}
+            >
+              <span>{showManualEmotions ? 'Hide Override' : 'Override'}</span>
+              {showManualEmotions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
+          </div>
         </div>
+
+        {showManualEmotions && (
+          <div className="emotion-chips-row override-row">
+            <button
+              type="button"
+              className={`emotion-chip ${isAutoEmotion ? 'active' : ''}`}
+              onClick={() => {
+                onSelectEmotion('auto');
+                setShowManualEmotions(false);
+              }}
+              aria-pressed={isAutoEmotion}
+            >
+              <span aria-hidden="true">✨</span>
+              <span>Auto-Detect</span>
+            </button>
+            {EMOTIONS.map((emo) => {
+              const active = emo.id === activeEmotion;
+              return (
+                <button
+                  key={emo.id}
+                  type="button"
+                  className={`emotion-chip ${active ? 'active' : ''}`}
+                  onClick={() => onSelectEmotion(emo.id)}
+                  aria-pressed={active}
+                >
+                  <span aria-hidden="true">{emo.emoji}</span>
+                  <span>{emo.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Dialogue Script Feed */}
@@ -583,7 +641,7 @@ export function StoryMode({
             <div className="script-empty-state">
               <p className="empty-title">Ready to enact your scene!</p>
               <p className="empty-subtitle">
-                Pick <strong>Author 1</strong> or <strong>Author 2</strong> (rename them to any character you like), choose an emotion, and tap <strong>Speak</strong> — or type/paste Hindi or Hinglish below.
+                Just pick <strong>Author 1</strong> or <strong>Author 2</strong> and speak — BoloHinglish automatically guesses your emotion and punctuation from your voice tone and words.
               </p>
               <div className="empty-example">
                 <div><span className="ex-speaker a1">Author 1</span> <em>(angry)</em>: Tumne mujhe pehle kyun nahi bataya?!</div>
@@ -626,9 +684,14 @@ export function StoryMode({
                       )}
                       <select
                         aria-label={`Emotion for line by ${displayName}`}
-                        className="dialogue-emotion-select"
+                        title={line.autoDetected ? `Auto-detected via ${line.emotionSource || 'auto'} — tap to adjust` : 'Tap to adjust emotion'}
+                        className={`dialogue-emotion-select ${line.autoDetected ? 'auto-tagged' : ''}`}
                         value={line.emotion}
-                        onChange={(e) => onUpdateLine(line.id, { emotion: e.target.value })}
+                        onChange={(e) => onUpdateLine(line.id, {
+                          emotion: e.target.value,
+                          autoDetected: false,
+                          emotionSource: 'manual'
+                        })}
                       >
                         {EMOTIONS.map((emo) => (
                           <option key={emo.id} value={emo.id}>
@@ -719,7 +782,9 @@ export function StoryMode({
                 </span>
                 <span className="live-indicator-pill">
                   <span className="live-dot" />
-                  {activeEmotionMeta.emoji} {activeEmotionMeta.label} · speaking...
+                  {isAutoEmotion && liveInterimGuess
+                    ? `✨ ${liveInterimGuess.emoji} ${liveInterimGuess.label} · guessing...`
+                    : `${activeEmotionMeta?.emoji || '💬'} ${activeEmotionMeta?.label || 'Neutral'} · speaking...`}
                 </span>
               </div>
               <p className="dialogue-text">{interimHinglish}...</p>
@@ -771,7 +836,9 @@ export function StoryMode({
             <div className="dock-context-chip" style={{ '--speaker-color': activeSpeaker?.color || '#ec4899' }}>
               <span className="dot" />
               <span>{activeSpeaker?.name || 'Author 1'}</span>
-              <span aria-hidden="true">· {activeEmotionMeta.emoji}</span>
+              <span aria-hidden="true">
+                · {isAutoEmotion ? '✨ Auto' : `${activeEmotionMeta?.emoji} ${activeEmotionMeta?.label}`}
+              </span>
             </div>
             <div className="dock-input-row">
               <label htmlFor="manual-line-input" className="sr-only">Type or paste dialogue in Hindi or Hinglish</label>
@@ -780,7 +847,7 @@ export function StoryMode({
                 type="text"
                 value={manualText}
                 onChange={(e) => setManualText(e.target.value)}
-                placeholder="Type/paste Hindi or Hinglish..."
+                placeholder="Type Hindi or Hinglish..."
                 className="dock-text-input"
               />
               <button

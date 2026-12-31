@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useHinglishSpeech } from './hooks/useHinglishSpeech';
 import { useStoryRoom } from './hooks/useStoryRoom';
+import { useVoiceProsody } from './hooks/useVoiceProsody';
 import { Header } from './components/Header';
 import { MicHero } from './components/MicHero';
 import { OutputGrid } from './components/OutputGrid';
@@ -11,6 +12,7 @@ import { CustomVocabModal } from './components/CustomVocabModal';
 import { playCopySound, playClearSound } from './utils/audio';
 import { copyToClipboard } from './utils/clipboard';
 import { devanagariToHinglish } from './utils/transliterate';
+import { detectEmotion } from './utils/emotionDetector';
 import {
   createDefaultScene,
   createDialogueLine,
@@ -54,7 +56,9 @@ export function App() {
   const [activeSpeakerId, setActiveSpeakerId] = useState(() =>
     readStorage('bolo_active_speaker_id', 'author-1')
   );
-  const [activeEmotion, setActiveEmotion] = useState('neutral');
+  // Default is ALWAYS automatic detection — authors don't have to pick emotions manually
+  const [activeEmotion, setActiveEmotion] = useState('auto');
+  const [lastDetection, setLastDetection] = useState(null);
 
   const [isCompact, setIsCompact] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -240,17 +244,43 @@ export function App() {
     }
   }, [room, showToast]);
 
-  const handleAddLine = useCallback(({ text, devanagari = '', speakerId, speakerName, emotion }) => {
+  const prosody = useVoiceProsody();
+  const prosodyRef = useRef(prosody);
+  useEffect(() => { prosodyRef.current = prosody; }, [prosody]);
+
+  const handleAddLine = useCallback(({ text, devanagari = '', speakerId, speakerName, emotion, prosodyMetrics = null }) => {
     if (!text || !text.trim()) return;
     const scene = activeSceneRef.current;
     const speakers = scene?.speakers || [];
     const chosenSpeaker = speakers.find((s) => s.id === (speakerId || activeSpeakerIdRef.current)) || speakers[0];
+
+    const requestedEmotion = emotion || activeEmotionRef.current || 'auto';
+    let finalEmotion = requestedEmotion;
+    let finalText = text.trim();
+    let autoDetected = false;
+    let emotionSource = 'manual';
+
+    if (requestedEmotion === 'auto') {
+      const detected = detectEmotion(finalText, devanagari, prosodyMetrics);
+      finalEmotion = detected.emotion;
+      finalText = detected.polishedText || finalText;
+      autoDetected = true;
+      emotionSource = detected.source;
+      setLastDetection({
+        emotion: detected.emotion,
+        confidence: detected.confidence,
+        source: detected.source
+      });
+    }
+
     const line = createDialogueLine({
       speakerId: chosenSpeaker?.id || 'author-1',
       speakerName: speakerName || chosenSpeaker?.name || 'Author 1',
-      emotion: emotion || activeEmotionRef.current || 'neutral',
-      text: text.trim(),
-      devanagari
+      emotion: finalEmotion,
+      text: finalText,
+      devanagari,
+      autoDetected,
+      emotionSource
     });
 
     updateActiveScene((prev) => ({
@@ -306,7 +336,8 @@ export function App() {
     setScenes((prev) => [...prev, newScene]);
     setActiveSceneId(newScene.id);
     setActiveSpeakerId('author-1');
-    setActiveEmotion('neutral');
+    setActiveEmotion('auto');
+    setLastDetection(null);
     showToast(`Created ${newScene.title}`);
   }, [scenes.length, showToast]);
 
@@ -350,11 +381,14 @@ export function App() {
     }
 
     if (appModeRef.current === 'story') {
+      const wordCount = hinglish ? hinglish.trim().split(/\s+/).filter(Boolean).length : 0;
+      const prosodyMetrics = prosodyRef.current.consumeUtteranceMetrics(wordCount);
       handleAddLine({
         text: hinglish,
         devanagari,
         speakerId: activeSpeakerIdRef.current,
-        emotion: activeEmotionRef.current
+        emotion: activeEmotionRef.current,
+        prosodyMetrics
       });
     }
   }, [handleAddLine, addHistoryItem]);
@@ -395,6 +429,15 @@ export function App() {
     onUtteranceFinalized: handleUtteranceFinalized,
     onVoiceBackspace: handleVoiceBackspace
   });
+
+  // Run local Web Audio loudness/pace analyzer alongside speech recognition in Story Mode
+  useEffect(() => {
+    if (isListening && appMode === 'story' && !isCompact) {
+      prosodyRef.current.start();
+    } else {
+      prosodyRef.current.stop();
+    }
+  }, [isListening, appMode, isCompact]);
 
   // Broadcast live interim speech to co-author when in a Story Room
   useEffect(() => {
@@ -558,6 +601,7 @@ export function App() {
               onAddSpeaker={handleAddSpeaker}
               activeEmotion={activeEmotion}
               onSelectEmotion={setActiveEmotion}
+              lastDetection={lastDetection}
               onAddLine={handleAddLine}
               onUpdateLine={handleUpdateLine}
               onDeleteLine={handleDeleteLine}

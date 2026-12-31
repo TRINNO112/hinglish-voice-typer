@@ -24,6 +24,7 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'हमारा': 'hamara', 'हमारी': 'hamari', 'हमारे': 'hamare',
   'तुम्हारा': 'tumhara', 'तुम्हारी': 'tumhari', 'तुम्हारे': 'tumhare',
   'मुझे': 'mujhe', 'तुझे': 'tujhe', 'उसे': 'use', 'इसे': 'ise', 'हमें': 'humein', 'उन्हें': 'unhein', 'इन्हें': 'inhein',
+  'मैंने': 'maine', 'तुमने': 'tumne', 'आपने': 'aapne', 'हमने': 'humne', 'उसने': 'usne', 'इसने': 'isne', 'उन्होंने': 'unhone', 'इन्होंने': 'inhone',
 
   // Question words
   'क्या': 'kya', 'क्यों': 'kyun', 'कैसे': 'kaise', 'कब': 'kab', 'कहाँ': 'kahan', 'कहा': 'kaha',

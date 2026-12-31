@@ -65,7 +65,9 @@ export function createDialogueLine({
   emotion = 'neutral',
   text,
   devanagari = '',
-  authorLabel = ''
+  authorLabel = '',
+  autoDetected = false,
+  emotionSource = ''
 }) {
   return {
     id: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -75,6 +77,8 @@ export function createDialogueLine({
     text: (text || '').trim(),
     devanagari: (devanagari || '').trim(),
     authorLabel: authorLabel || '',
+    autoDetected: Boolean(autoDetected),
+    emotionSource: emotionSource || '',
     createdAt: new Date().toISOString()
   };
 }

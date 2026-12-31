@@ -2483,3 +2483,70 @@ body.compact-viewport {
   }
 }
 
+/* Auto Emotion Bar */
+.auto-emotion-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auto-emotion-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.auto-emotion-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.auto-emotion-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  padding: 5px 12px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  border: 1.5px solid var(--border-accent);
+  white-space: nowrap;
+}
+
+.auto-emotion-badge.on {
+  background: linear-gradient(135deg, rgba(219, 39, 119, 0.22), rgba(37, 99, 235, 0.22));
+  border-color: rgba(96, 205, 255, 0.55);
+  color: #e0f2fe;
+}
+
+.auto-emotion-badge.manual {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: rgba(217, 119, 6, 0.5);
+  color: #fde68a;
+}
+
+.auto-emotion-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.override-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.dialogue-emotion-select.auto-tagged {
+  border-color: rgba(96, 205, 255, 0.35);
+  color: #bae6fd;
+}
+
+

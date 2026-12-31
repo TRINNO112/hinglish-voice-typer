@@ -6,6 +6,7 @@ import {
   popLastWord,
   transliterateDevanagariWord
 } from './src/utils/transliterate.js';
+import { detectEmotion } from './src/utils/emotionDetector.js';
 
 const exactCases = [
   {
@@ -128,4 +129,68 @@ assert.equal(popLastWord('   '), '');
 console.log('✅ PASS: popLastWord edge cases');
 passed++;
 
-console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 5} passed`);
+// Storytelling loanwords (author regression) + ergative pronouns
+const storyWords = devanagariToHinglish('ऑथर आथर अथर कैरेक्टर स्क्रिप्ट डायलॉग सीन इमोशन नरेटर राइटर चैप्टर एक्टर रोल');
+assert.equal(
+  storyWords,
+  'author author author character script dialogue scene emotion narrator writer chapter actor role',
+  `Story words mismatch: ${storyWords}`
+);
+const pronouns = devanagariToHinglish('मैंने तुमने आपने हमने उसने इसने उन्होंने इन्होंने');
+assert.equal(pronouns, 'maine tumne aapne humne usne isne unhone inhone', `Pronouns mismatch: ${pronouns}`);
+console.log('✅ PASS: Author, storytelling loanwords & ergative pronouns');
+passed++;
+
+// Auto-emotion detection (text cues + auto-punctuation)
+const angryRes = detectEmotion('tumne mujhe pehle kyun nahi bataya');
+assert.equal(angryRes.emotion, 'angry');
+assert.equal(angryRes.polishedText, 'tumne mujhe pehle kyun nahi bataya?!');
+console.log('✅ PASS: Auto-emotion angry + ?! punctuation');
+passed++;
+
+const whisperRes = detectEmotion('dheere bolo koi sun lega');
+assert.equal(whisperRes.emotion, 'whisper');
+assert.equal(whisperRes.polishedText, 'dheere bolo koi sun lega...');
+console.log('✅ PASS: Auto-emotion whisper + ... punctuation');
+passed++;
+
+const laughRes = detectEmotion('hahaha mazaak kar raha hoon');
+assert.equal(laughRes.emotion, 'laughing');
+console.log('✅ PASS: Auto-emotion laughing');
+passed++;
+
+const sadRes = detectEmotion('dil toot gaya, main akela hoon');
+assert.equal(sadRes.emotion, 'sad');
+console.log('✅ PASS: Auto-emotion sad');
+passed++;
+
+const shockRes = detectEmotion('arre baap re, sach mein?');
+assert.equal(shockRes.emotion, 'shocked');
+console.log('✅ PASS: Auto-emotion shocked');
+passed++;
+
+// Auto-emotion detection with live voice prosody (quiet -> whisper, loud -> angry)
+const quietProsody = detectEmotion('main baahar ja raha hoon', '', {
+  energyRatio: 0.42,
+  zcr: 0.06,
+  wordsPerSec: 2.1,
+  sampleCount: 18
+});
+assert.equal(quietProsody.emotion, 'whisper');
+assert.equal(quietProsody.source, 'voice tone');
+console.log('✅ PASS: Auto-emotion quiet voice prosody -> whisper');
+passed++;
+
+const loudProsody = detectEmotion('bahar aao abhi', '', {
+  energyRatio: 1.85,
+  zcr: 0.16,
+  wordsPerSec: 3.4,
+  sampleCount: 18
+});
+assert.equal(loudProsody.emotion, 'angry');
+assert.equal(loudProsody.source, 'voice tone');
+assert.equal(loudProsody.polishedText, 'bahar aao abhi!');
+console.log('✅ PASS: Auto-emotion loud voice prosody -> angry!');
+passed++;
+
+console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 13} passed`);
