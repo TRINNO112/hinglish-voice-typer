@@ -30,23 +30,13 @@ export const EMOTIONS = [
   { id: 'action', label: 'Action / Beat', emoji: '🎬', stageLabel: 'action' }
 ];
 
-export const DEFAULT_SPEAKERS = [
-  { id: 'author-1', name: 'Author 1', color: SPEAKER_PALETTE[0], slot: '1' },
-  { id: 'author-2', name: 'Author 2', color: SPEAKER_PALETTE[1], slot: '2' }
+const DEFAULT_SPEAKERS = [
+  { id: 'author-1', name: 'Author 1', color: SPEAKER_PALETTE[0] },
+  { id: 'author-2', name: 'Author 2', color: SPEAKER_PALETTE[1] }
 ];
 
 export function getEmotionMeta(emotionId) {
   return EMOTIONS.find((e) => e.id === emotionId) || EMOTIONS[0];
-}
-
-export function getSafeInitials(name) {
-  const trimmed = (name || '').trim();
-  if (!trimmed) return '?';
-  const parts = trimmed.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return trimmed.slice(0, 2).toUpperCase();
 }
 
 export function createDefaultScene(title = 'Scene 1') {
@@ -65,7 +55,6 @@ export function createDialogueLine({
   emotion = 'neutral',
   text,
   devanagari = '',
-  authorLabel = '',
   autoDetected = false,
   emotionSource = ''
 }) {
@@ -76,7 +65,6 @@ export function createDialogueLine({
     emotion: emotion || 'neutral',
     text: (text || '').trim(),
     devanagari: (devanagari || '').trim(),
-    authorLabel: authorLabel || '',
     autoDetected: Boolean(autoDetected),
     emotionSource: emotionSource || '',
     createdAt: new Date().toISOString()

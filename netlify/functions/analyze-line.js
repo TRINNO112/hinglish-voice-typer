@@ -13,7 +13,15 @@ const ALLOWED_EMOTIONS = new Set([
   'action'
 ]);
 
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+// Free-tier fallback chain (separate RPD buckets: 500 + 500 + 14,400 = 15,400/day)
+const DEFAULT_FALLBACK_CHAIN = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemma-4-26b-a4b-it'
+];
+
+const PER_MODEL_TIMEOUT_MS = 3000;
+const TOTAL_BUDGET_MS = 8200;
 
 function jsonResponse(statusCode, payload) {
   return {
@@ -39,6 +47,83 @@ function describeProsody(prosody) {
   else if (prosody.wordsPerSec > 0 && prosody.wordsPerSec <= 1.9) hints.push('slow pace');
 
   return hints.join(', ');
+}
+
+function buildModelChain() {
+  const override = (process.env.GEMINI_MODEL || '').trim();
+  const list = override ? [override, ...DEFAULT_FALLBACK_CHAIN] : DEFAULT_FALLBACK_CHAIN;
+  return [...new Set(list.filter(Boolean))];
+}
+
+function parseJsonObject(rawText) {
+  if (!rawText) return null;
+  const trimmed = rawText.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const match = trimmed.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function tryModel({ model, apiKey, prompt, timeoutMs }) {
+  const isGemma = model.toLowerCase().startsWith('gemma');
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const generationConfig = {
+    temperature: 0.15,
+    maxOutputTokens: 220,
+    ...(isGemma ? {} : { responseMimeType: 'application/json' })
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig
+      })
+    });
+
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        fatalAuth: res.status === 401 || res.status === 403,
+        reason: res.status === 429 ? 'rate_limited' : `upstream_${res.status}`
+      };
+    }
+
+    const payload = await res.json();
+    const parts = payload?.candidates?.[0]?.content?.parts || [];
+    const rawText = parts
+      .filter((p) => !p?.thought && typeof p?.text === 'string')
+      .map((p) => p.text)
+      .join('\n');
+    const parsed = parseJsonObject(rawText);
+    if (!parsed || typeof parsed !== 'object') {
+      return { ok: false, fatalAuth: false, reason: 'invalid_output' };
+    }
+
+    return { ok: true, parsed };
+  } catch (err) {
+    clearTimeout(timer);
+    return {
+      ok: false,
+      fatalAuth: false,
+      reason: err?.name === 'AbortError' ? 'timeout' : 'network_error'
+    };
+  }
 }
 
 export async function handler(event) {
@@ -69,12 +154,9 @@ export async function handler(event) {
     return jsonResponse(400, { available: false, reason: 'empty_input' });
   }
 
-  const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
   const prompt = [
     'You are a script editor for a two-author Hinglish (Romanized Hindi) story enactment tool.',
-    'Given one newly spoken or typed line, return ONLY a compact JSON object with keys:',
+    'Return ONLY a compact JSON object with keys:',
     '  "emotion": one of ["neutral","happy","angry","sad","whisper","excited","shocked","laughing","sarcastic","nervous","tender","action"]',
     '  "text": natural colloquial Romanized Hindi (Latin script) matching EXACTLY what was spoken — do NOT translate Hindi into English. Preserve English loanwords (e.g. author, character, script, meeting, call) and proper names with natural capitalization. Add natural screenplay punctuation (., ?, ?!, !, ...). If emotion is "action", omit surrounding brackets [].',
     '  "confidence": number between 0 and 1',
@@ -91,57 +173,47 @@ export async function handler(event) {
     `Current Romanized draft: ${hinglish}`
   ].join('\n');
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const models = buildModelChain();
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  let lastReason = 'fallback';
 
-  try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.15,
-          maxOutputTokens: 220,
-          responseMimeType: 'application/json'
-        }
-      })
+  for (let i = 0; i < models.length; i++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 800) break;
+
+    const model = models[i];
+    const result = await tryModel({
+      model,
+      apiKey,
+      prompt,
+      timeoutMs: Math.min(PER_MODEL_TIMEOUT_MS, remaining)
     });
 
-    clearTimeout(timer);
+    if (result.ok) {
+      const emotion = ALLOWED_EMOTIONS.has(result.parsed.emotion) ? result.parsed.emotion : 'neutral';
+      const polished = typeof result.parsed.text === 'string' && result.parsed.text.trim()
+        ? result.parsed.text.trim().replace(/^\[|\]$/g, '').slice(0, 1200)
+        : hinglish;
+      const confidence = typeof result.parsed.confidence === 'number'
+        ? Math.max(0, Math.min(1, Math.round(result.parsed.confidence * 100) / 100))
+        : 0.85;
 
-    if (!res.ok) {
       return jsonResponse(200, {
-        available: false,
-        reason: res.status === 429 ? 'rate_limited' : `upstream_${res.status}`
+        available: true,
+        model,
+        fallbackUsed: i > 0,
+        emotion,
+        text: polished,
+        confidence
       });
     }
 
-    const payload = await res.json();
-    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const parsed = JSON.parse(rawText);
-
-    const emotion = ALLOWED_EMOTIONS.has(parsed?.emotion) ? parsed.emotion : 'neutral';
-    const polished = typeof parsed?.text === 'string' && parsed.text.trim()
-      ? parsed.text.trim().replace(/^\[|\]$/g, '').slice(0, 1200)
-      : hinglish;
-    const confidence = typeof parsed?.confidence === 'number'
-      ? Math.max(0, Math.min(1, Math.round(parsed.confidence * 100) / 100))
-      : 0.85;
-
-    return jsonResponse(200, {
-      available: true,
-      model,
-      emotion,
-      text: polished,
-      confidence
-    });
-  } catch (err) {
-    clearTimeout(timer);
-    return jsonResponse(200, {
-      available: false,
-      reason: err?.name === 'AbortError' ? 'timeout' : 'fallback'
-    });
+    lastReason = result.reason;
+    if (result.fatalAuth) break;
   }
+
+  return jsonResponse(200, {
+    available: false,
+    reason: lastReason
+  });
 }

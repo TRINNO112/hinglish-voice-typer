@@ -20,9 +20,9 @@
   - Responsive phone/tablet/desktop layout (`100dvh`, safe-area padding, sticky thumb-friendly dock).
   - Installable PWA (`manifest.webmanifest` + `sw.js` + PNG icons) with offline Hindi-to-Romanized conversion.
   - Screen Wake Lock during dictation, Android Chrome duplicate-result fix, and accessible keyboard focus / ARIA labels / reduced-motion support.
-- **Automatic Emotion Detection (Local + Optional Gemini AI):**
+- **Automatic Emotion Detection (Local + Optional Gemini/Gemma AI Fallback):**
   - Works out of the box with zero API keys (combines live Web Audio voice loudness/pace with Hinglish/Devanagari/English phrasing cues and auto-punctuation).
-  - Optional server-side Netlify Function ([`netlify/functions/analyze-line.js`](netlify/functions/analyze-line.js)) defaults to **`gemini-3.5-flash-lite`** for smarter nuance, sarcasm detection, and natural Romanized punctuation — automatically falling back to local detection if unconfigured or rate-limited.
+  - Optional server-side Netlify Function ([`netlify/functions/analyze-line.js`](netlify/functions/analyze-line.js)) runs an automatic free-tier fallback chain: **`gemini-3.5-flash-lite`** (500/day) → **`gemini-3.1-flash-lite`** (500/day) → **`gemma-4-26b-a4b-it`** (14,400/day) = **15,400 free refinements/day**, then falls back seamlessly to local instant detection if unconfigured, timed out, or rate-limited.
 - **Transliteration Accuracy Fixes:**
   - Fixed colliding single-letter overrides (`ke`, `aayi`, `ji`), added `author` + 80+ storytelling/drama loanwords, ergative pronouns (`tumne`, `maine`, `humne`, `usne`, `aapne`), and `dono`/`teeno`.
   - Handles Devanagari danda (`।`) and NFC/nukta normalization cleanly.
@@ -36,9 +36,9 @@ Phones require **HTTPS** for microphone access. A ready-to-use [`netlify.toml`](
 1. Push this repo to GitHub.
 2. In Netlify, choose **Add new site → Import an existing project** and select this repo.
 3. Build settings are detected automatically (`npm run build`, publish `dist`, functions `netlify/functions`).
-4. *(Optional — enable Gemini AI tone refinement)*: Go to **Site configuration → Environment variables** and add:
+4. *(Optional — enable AI tone refinement)*: Go to **Site configuration → Environment variables** and add:
    - `GEMINI_API_KEY` = your Google AI Studio key *(kept server-side only — never exposed in the browser)*
-   - `GEMINI_MODEL` *(optional)* = `gemini-3.5-flash-lite` (default, free-tier friendly) or `gemini-3.8-flash` / `gemini-helium`
+   - `GEMINI_MODEL` *(optional)* = custom primary model prepended before the automatic fallback chain (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemma-4-26b-a4b-it`)
    Then trigger a redeploy in Netlify.
 5. Share the generated `https://<your-site>.netlify.app` link — both authors can open it on Android, iPhone, Windows, macOS, or Linux and tap **Add to Home Screen**.
 

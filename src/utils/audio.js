@@ -14,7 +14,7 @@ function getAudioContext() {
   return audioCtx;
 }
 
-export function playTone(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.12) {
+function playTone(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.12) {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;

@@ -506,7 +506,7 @@ export function StoryMode({
             <span className={`tone-dot ${isAutoEmotion ? '' : 'manual'}`} aria-hidden="true" />
             {isAutoEmotion
               ? lastDetectionMeta
-                ? `Auto · ${lastDetectionMeta.stageLabel || 'neutral'}${lastDetection.source === 'Gemini' ? ' (Gemini)' : ''}`
+                ? `Auto · ${lastDetectionMeta.stageLabel || 'neutral'}${lastDetection.source === 'Gemini' || lastDetection.source === 'Gemma' ? ` (${lastDetection.source})` : ''}`
                 : 'Auto tone'
               : `Locked · ${activeEmotionMeta?.label}`}
           </span>

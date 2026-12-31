@@ -351,7 +351,6 @@ export function useHinglishSpeech({
     backspaceLastWord,
     clearAll,
     setFinalHinglish,
-    setFinalDevanagari,
-    setAlignedTokens
+    setFinalDevanagari
   };
 }

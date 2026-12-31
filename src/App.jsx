@@ -318,17 +318,18 @@ export function App() {
         contextLines
       }).then((aiResult) => {
         if (!aiResult) return;
+        const sourceLabel = aiResult.model?.toLowerCase().startsWith('gemma') ? 'Gemma' : 'Gemini';
         const patch = {
           emotion: aiResult.emotion,
           text: aiResult.text || originalText,
           autoDetected: true,
-          emotionSource: 'Gemini'
+          emotionSource: sourceLabel
         };
         let applied = false;
         updateActiveScene((prev) => ({
           ...prev,
           lines: prev.lines.map((item) => {
-            // Respect any manual text/emotion edits made while Gemini was responding
+            // Respect any manual text/emotion edits made while the AI model was responding
             if (item.id === originalLineId && item.autoDetected && item.text === originalText) {
               applied = true;
               return { ...item, ...patch };
@@ -340,7 +341,7 @@ export function App() {
           setLastDetection({
             emotion: aiResult.emotion,
             confidence: aiResult.confidence,
-            source: 'Gemini'
+            source: sourceLabel
           });
           roomRef.current.broadcastEvent('LINE_UPDATE', { lineId: originalLineId, patch });
         }
@@ -419,8 +420,7 @@ export function App() {
     const newSpeaker = {
       id: `role-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name,
-      color,
-      slot: String(scene.speakers.length + 1)
+      color
     };
     const updatedSpeakers = [...scene.speakers, newSpeaker];
     updateActiveScene((prev) => ({ ...prev, speakers: updatedSpeakers }));

@@ -81,12 +81,9 @@ export function useVoiceProsody() {
 
         let sumSq = 0;
         let zeroCrossings = 0;
-        let peak = 0;
         for (let i = 0; i < buffer.length; i++) {
           const val = buffer[i];
           sumSq += val * val;
-          const abs = Math.abs(val);
-          if (abs > peak) peak = abs;
           if (i > 0 && ((buffer[i - 1] >= 0 && val < 0) || (buffer[i - 1] < 0 && val >= 0))) {
             zeroCrossings++;
           }
@@ -98,7 +95,7 @@ export function useVoiceProsody() {
         // Ignore near-silence floor frames
         if (rms > 0.008) {
           if (!utteranceStartRef.current) utteranceStartRef.current = Date.now();
-          utteranceSamplesRef.current.push({ rms, peak, zcr });
+          utteranceSamplesRef.current.push({ rms, zcr });
           if (utteranceSamplesRef.current.length > 240) {
             utteranceSamplesRef.current.shift();
           }
@@ -127,12 +124,10 @@ export function useVoiceProsody() {
     }
 
     const avgRms = samples.reduce((acc, s) => acc + s.rms, 0) / samples.length;
-    const maxPeak = samples.reduce((acc, s) => Math.max(acc, s.peak), 0);
     const avgZcr = samples.reduce((acc, s) => acc + s.zcr, 0) / samples.length;
 
     const prevBaseline = baselineRmsRef.current;
     const energyRatio = avgRms / Math.max(0.015, prevBaseline);
-    const peakRatio = maxPeak / Math.max(0.03, prevBaseline * 2.5);
 
     // Smoothly adapt speaker's normal baseline volume
     baselineRmsRef.current = prevBaseline * 0.78 + avgRms * 0.22;
@@ -141,7 +136,6 @@ export function useVoiceProsody() {
 
     return {
       energyRatio,
-      peakRatio,
       zcr: avgZcr,
       wordsPerSec,
       durationMs,

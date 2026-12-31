@@ -107,7 +107,7 @@ const QUESTION_RE = /\b(kya|kyun|kyu|kaise|kaisa|kaisi|kab|kahan|kidhar|kaun|kis
 /**
  * Adds natural screenplay punctuation based on sentence grammar and detected emotion.
  */
-export function polishPunctuation(text, emotion = 'neutral') {
+function polishPunctuation(text, emotion = 'neutral') {
   const trimmed = (text || '').trim();
   if (!trimmed) return '';
   if (emotion === 'action') return trimmed.replace(/^\[|\]$/g, '').trim();
@@ -141,7 +141,7 @@ export function polishPunctuation(text, emotion = 'neutral') {
  *
  * @param {string} hinglishText - Romanized text output
  * @param {string} devanagariText - Optional raw Devanagari transcript from speech engine
- * @param {object|null} prosody - Optional Web Audio metrics: { energyRatio, peakRatio, zcr, wordsPerSec, durationMs, sampleCount }
+ * @param {object|null} prosody - Optional Web Audio metrics: { energyRatio, zcr, wordsPerSec, durationMs, sampleCount }
  * @returns {{ emotion: string, confidence: number, source: string, polishedText: string }}
  */
 export function detectEmotion(hinglishText, devanagariText = '', prosody = null) {
@@ -263,7 +263,7 @@ let geminiEndpointDisabledForSession = false;
 
 /**
  * Optionally refines a finalized Story Mode line using the secure Netlify Function
- * backed by GEMINI_API_KEY (default model: gemini-3.5-flash-lite).
+ * backed by GEMINI_API_KEY (fallback chain: gemini-3.5-flash-lite → gemini-3.1-flash-lite → gemma-4-26b-a4b-it).
  * Returns null gracefully when unconfigured, offline, rate-limited, or on local dev.
  */
 export async function refineLineWithGemini({
