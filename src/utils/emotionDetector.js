@@ -317,3 +317,54 @@ export async function refineLineWithGemini({
   }
 }
 
+/**
+ * Transcribes a single audio turn via /.netlify/functions/transcribe-audio,
+ * matching speaker voices against enrolled reference clips so Author 1 / Author 2+
+ * are identified automatically without manual switching.
+ */
+export async function transcribeAudioWithGemini({
+  audioBase64,
+  mimeType,
+  speakers = [],
+  voiceRefs = [],
+  contextLines = []
+}) {
+  if (typeof window === 'undefined' || !audioBase64) {
+    return { available: false, reason: 'invalid_input' };
+  }
+
+  try {
+    const res = await fetch('/.netlify/functions/transcribe-audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioBase64,
+        mimeType,
+        speakers,
+        voiceRefs,
+        contextLines: contextLines.slice(-4)
+      })
+    });
+
+    if (res.status === 404 || res.status === 405) {
+      return { available: false, reason: 'endpoint_unavailable' };
+    }
+    if (!res.ok) {
+      return { available: false, reason: `http_${res.status}` };
+    }
+
+    const data = await res.json();
+    if (!data?.available) {
+      return { available: false, reason: data?.reason || 'unavailable' };
+    }
+
+    return {
+      available: true,
+      model: data.model || 'gemini-3.5-flash-lite',
+      fallbackUsed: Boolean(data.fallbackUsed),
+      turns: Array.isArray(data.turns) ? data.turns : []
+    };
+  } catch {
+    return { available: false, reason: 'network_error' };
+  }
+}

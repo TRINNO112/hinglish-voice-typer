@@ -52,6 +52,12 @@ export function StoryMode({
   onDeleteLine,
   onUndoLastLine,
   isListening,
+  isSpeaking = false,
+  isProcessing = false,
+  micLevel = 0,
+  voiceEngine = 'ai',
+  enrolledVoiceCount = 0,
+  onResetVoices = null,
   onToggleListening,
   interimHinglish,
   interimDevanagari,
@@ -510,6 +516,16 @@ export function StoryMode({
                 : 'Auto tone'
               : `Locked · ${activeEmotionMeta?.label}`}
           </span>
+          {enrolledVoiceCount > 0 && onResetVoices && (
+            <button
+              type="button"
+              className="text-action-btn"
+              onClick={onResetVoices}
+              title="Forget learned voice samples and re-enroll from next speaker"
+            >
+              Reset voices ({enrolledVoiceCount})
+            </button>
+          )}
           {!isAutoEmotion && (
             <button
               type="button"
@@ -800,9 +816,10 @@ export function StoryMode({
           <button
             type="button"
             onClick={onToggleListening}
-            className={`dock-mic-btn ${isListening ? 'listening' : ''}`}
+            className={`dock-mic-btn ${isListening ? 'listening' : ''} ${isSpeaking ? 'speaking' : ''} ${isProcessing ? 'processing' : ''}`}
+            style={{ '--mic-level': micLevel }}
             aria-pressed={isListening}
-            aria-label={isListening ? 'Stop recording' : `Speak as ${activeSpeaker?.name || 'Author 1'}`}
+            aria-label={isListening ? 'Stop recording' : voiceEngine === 'ai' ? 'Start automatic multi-speaker recording' : `Speak as ${activeSpeaker?.name || 'Author 1'}`}
             title={isListening ? 'Stop (Spacebar)' : 'Speak (Spacebar)'}
             disabled={!speechSupported}
           >
@@ -814,7 +831,17 @@ export function StoryMode({
               <div className="dock-context-line" style={{ '--speaker-color': activeSpeaker?.color || SPEAKER_PALETTE[0] }}>
                 <span className="dot" aria-hidden="true" />
                 <span>
-                  {activeSpeaker?.name || 'Author 1'} · {isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}
+                  {isProcessing
+                    ? 'Identifying voice & tone…'
+                    : isListening && isSpeaking
+                      ? 'Hearing voice…'
+                      : isListening
+                        ? voiceEngine === 'ai'
+                          ? 'Listening · auto speaker ID'
+                          : `${activeSpeaker?.name || 'Author 1'} · listening…`
+                        : voiceEngine === 'ai'
+                          ? `${enrolledVoiceCount > 0 ? `${enrolledVoiceCount} ${enrolledVoiceCount === 1 ? 'voice' : 'voices'} learned` : 'Auto speaker ID'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`
+                          : `${activeSpeaker?.name || 'Author 1'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`}
                 </span>
               </div>
               <label htmlFor="manual-line-input" className="sr-only">Type or paste dialogue in Hindi or Hinglish</label>

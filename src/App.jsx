@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useHinglishSpeech } from './hooks/useHinglishSpeech';
 import { useStoryRoom } from './hooks/useStoryRoom';
-import { useVoiceProsody } from './hooks/useVoiceProsody';
+import { useSmartVoiceCapture } from './hooks/useSmartVoiceCapture';
 import { Header } from './components/Header';
 import { MicHero } from './components/MicHero';
 import { OutputGrid } from './components/OutputGrid';
@@ -11,9 +11,14 @@ import { HistoryDrawer } from './components/HistoryDrawer';
 import { CustomVocabModal } from './components/CustomVocabModal';
 import { playCopySound, playClearSound } from './utils/audio';
 import { copyToClipboard } from './utils/clipboard';
-import { devanagariToHinglish } from './utils/transliterate';
-import { detectEmotion, refineLineWithGemini } from './utils/emotionDetector';
+import { devanagariToHinglish, isVoiceBackspaceCommand } from './utils/transliterate';
 import {
+  detectEmotion,
+  refineLineWithGemini,
+  transcribeAudioWithGemini
+} from './utils/emotionDetector';
+import {
+  SPEAKER_PALETTE,
   createDefaultScene,
   createDialogueLine,
   normalizeRoomCode
@@ -256,11 +261,21 @@ export function App() {
     }
   }, [room, showToast]);
 
-  const prosody = useVoiceProsody();
-  const prosodyRef = useRef(prosody);
-  useEffect(() => { prosodyRef.current = prosody; }, [prosody]);
+  // 'ai' = single-stream MediaRecorder + Gemini automatic speaker ID (works in all browsers)
+  // 'browser' = SpeechRecognition fallback when offline or GEMINI_API_KEY is missing
+  const [voiceEngine, setVoiceEngine] = useState('ai');
+  const voiceRefsRef = useRef({});
+  const [enrolledVoiceCount, setEnrolledVoiceCount] = useState(0);
+  const voiceEngineRef = useRef(voiceEngine);
+  useEffect(() => { voiceEngineRef.current = voiceEngine; }, [voiceEngine]);
 
-  const handleAddLine = useCallback(({ text, devanagari = '', speakerId, speakerName, emotion, prosodyMetrics = null }) => {
+  const handleResetVoices = useCallback(() => {
+    voiceRefsRef.current = {};
+    setEnrolledVoiceCount(0);
+    showToast('Cleared learned voices — next speaker becomes Author 1.');
+  }, [showToast]);
+
+  const handleAddLine = useCallback(({ text, devanagari = '', speakerId, speakerName, emotion }) => {
     if (!text || !text.trim()) return;
     const scene = activeSceneRef.current;
     const speakers = scene?.speakers || [];
@@ -273,7 +288,7 @@ export function App() {
     let emotionSource = 'manual';
 
     if (requestedEmotion === 'auto') {
-      const detected = detectEmotion(finalText, devanagari, prosodyMetrics);
+      const detected = detectEmotion(finalText, devanagari);
       finalEmotion = detected.emotion;
       finalText = detected.polishedText || finalText;
       autoDetected = true;
@@ -314,7 +329,6 @@ export function App() {
         text: originalText,
         devanagari,
         speakerName: line.speakerName,
-        prosody: prosodyMetrics,
         contextLines
       }).then((aiResult) => {
         if (!aiResult) return;
@@ -440,14 +454,11 @@ export function App() {
     }
 
     if (appModeRef.current === 'story') {
-      const wordCount = hinglish ? hinglish.trim().split(/\s+/).filter(Boolean).length : 0;
-      const prosodyMetrics = prosodyRef.current.consumeUtteranceMetrics(wordCount);
       handleAddLine({
         text: hinglish,
         devanagari,
         speakerId: activeSpeakerIdRef.current,
-        emotion: activeEmotionRef.current,
-        prosodyMetrics
+        emotion: activeEmotionRef.current
       });
     }
   }, [handleAddLine, addHistoryItem]);
@@ -471,6 +482,7 @@ export function App() {
     insecureContext,
     errorStatus,
     toggleListening,
+    stopListening,
     backspaceLastWord,
     clearAll,
     setFinalHinglish,
@@ -489,29 +501,210 @@ export function App() {
     onVoiceBackspace: handleVoiceBackspace
   });
 
-  // Run local Web Audio loudness/pace analyzer alongside speech recognition in Story Mode
-  useEffect(() => {
-    if (isListening && appMode === 'story' && !isCompact) {
-      prosodyRef.current.start();
-    } else {
-      prosodyRef.current.stop();
-    }
-  }, [isListening, appMode, isCompact]);
+  const smartCaptureRef = useRef(null);
 
-  // Broadcast live interim speech to co-author when in a Story Room
+  const handleTurnAudio = useCallback(async ({ audioBase64, mimeType, durationMs }) => {
+    const scene = activeSceneRef.current;
+    if (!scene) return;
+
+    const speakersList = (scene.speakers || []).map((s, idx) => ({
+      slot: idx + 1,
+      id: s.id,
+      name: s.name
+    }));
+
+    const voiceRefs = [];
+    for (const s of speakersList) {
+      const refClip = voiceRefsRef.current[s.id];
+      if (refClip && voiceRefs.length < 4) {
+        voiceRefs.push({
+          slot: s.slot,
+          name: s.name,
+          audioBase64: refClip.audioBase64,
+          mimeType: refClip.mimeType
+        });
+      }
+    }
+
+    const contextLines = (scene.lines || [])
+      .slice(-4)
+      .map((l) => `${l.speakerName} (${l.emotion}): ${l.text}`);
+
+    const result = await transcribeAudioWithGemini({
+      audioBase64,
+      mimeType,
+      speakers: speakersList,
+      voiceRefs,
+      contextLines
+    });
+
+    if (!result.available) {
+      if (
+        result.reason === 'missing_key' ||
+        result.reason === 'endpoint_unavailable' ||
+        result.reason === 'upstream_401' ||
+        result.reason === 'upstream_403'
+      ) {
+        smartCaptureRef.current?.stop();
+        setVoiceEngine('browser');
+        showToast('AI voice ID unavailable — switched to browser dictation. Tap mic again.');
+      } else if (result.reason === 'rate_limited') {
+        showToast('AI audio quota busy — wait a moment and speak again.');
+      } else {
+        showToast('Could not transcribe that clip — please repeat.');
+      }
+      return;
+    }
+
+    if (!result.turns || result.turns.length === 0) return;
+
+    const sourceLabel = result.model?.toLowerCase().startsWith('gemma') ? 'Gemma' : 'Gemini';
+    const workingSpeakers = [...(scene.speakers || [])];
+    let speakersChanged = false;
+    const newLines = [];
+    let lastSpeaker = null;
+    let lastTurnEmotion = 'neutral';
+    let lastTurnConfidence = 0.85;
+
+    for (const turn of result.turns) {
+      if (
+        result.turns.length === 1 &&
+        (isVoiceBackspaceCommand(turn.text) || isVoiceBackspaceCommand(turn.devanagari))
+      ) {
+        handleUndoLastLine();
+        return;
+      }
+
+      const targetSlot = Math.max(1, Math.min(8, Number(turn.speakerSlot) || 1));
+      while (workingSpeakers.length < targetSlot) {
+        const nextIdx = workingSpeakers.length;
+        workingSpeakers.push({
+          id: `role-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: `Author ${nextIdx + 1}`,
+          color: SPEAKER_PALETTE[nextIdx % SPEAKER_PALETTE.length]
+        });
+        speakersChanged = true;
+      }
+
+      const speaker = workingSpeakers[targetSlot - 1];
+      const requestedEmotion = activeEmotionRef.current || 'auto';
+      const lineEmotion = requestedEmotion === 'auto' ? turn.emotion : requestedEmotion;
+
+      const line = createDialogueLine({
+        speakerId: speaker.id,
+        speakerName: speaker.name,
+        emotion: lineEmotion,
+        text: turn.text,
+        devanagari: turn.devanagari || '',
+        autoDetected: requestedEmotion === 'auto',
+        emotionSource: requestedEmotion === 'auto' ? sourceLabel : 'manual'
+      });
+
+      newLines.push(line);
+      lastSpeaker = speaker;
+      lastTurnEmotion = lineEmotion;
+      lastTurnConfidence = turn.confidence || 0.85;
+      addHistoryItem(`${line.speakerName}: ${line.text}`);
+    }
+
+    if (newLines.length === 0) return;
+
+    updateActiveScene((prev) => ({
+      ...prev,
+      speakers: speakersChanged ? workingSpeakers : prev.speakers,
+      lines: [...prev.lines, ...newLines]
+    }));
+
+    if (speakersChanged) {
+      roomRef.current.broadcastEvent('SPEAKERS_SYNC', { speakers: workingSpeakers });
+    }
+    for (const line of newLines) {
+      roomRef.current.broadcastEvent('LINE_ADD', { line });
+    }
+
+    if (lastSpeaker) {
+      setActiveSpeakerId(lastSpeaker.id);
+    }
+    if ((activeEmotionRef.current || 'auto') === 'auto') {
+      setLastDetection({
+        emotion: lastTurnEmotion,
+        confidence: lastTurnConfidence,
+        source: sourceLabel
+      });
+    }
+
+    // Automatically enroll clean single-speaker clips in session memory for future voice matching
+    if (
+      result.turns.length === 1 &&
+      lastSpeaker &&
+      !voiceRefsRef.current[lastSpeaker.id] &&
+      durationMs >= 1000 &&
+      audioBase64.length <= 500_000 &&
+      Object.keys(voiceRefsRef.current).length < 4
+    ) {
+      voiceRefsRef.current[lastSpeaker.id] = { audioBase64, mimeType, durationMs };
+      const count = Object.keys(voiceRefsRef.current).length;
+      setEnrolledVoiceCount(count);
+      showToast(
+        count === 1
+          ? `Learned ${lastSpeaker.name}'s voice — next new voice becomes Author 2.`
+          : `Learned ${lastSpeaker.name}'s voice.`
+      );
+    }
+  }, [addHistoryItem, handleUndoLastLine, showToast, updateActiveScene]);
+
+  const smartCapture = useSmartVoiceCapture({
+    soundEnabled,
+    onTurnAudio: handleTurnAudio,
+    onFallbackNeeded: () => {
+      setVoiceEngine('browser');
+      showToast('Using browser speech recognition fallback.');
+    }
+  });
+  smartCaptureRef.current = smartCapture;
+
+  const useSmartMic = appMode === 'story' && !isCompact && voiceEngine === 'ai';
+  const activeIsListening = useSmartMic ? smartCapture.isListening : isListening;
+  const activeToggleListening = useSmartMic ? smartCapture.toggle : toggleListening;
+  const activeSpeechSupported = useSmartMic ? (smartCapture.supported || supported) : supported;
+  const activeErrorStatus = useSmartMic ? smartCapture.errorStatus : errorStatus;
+
+  // Keep only ONE microphone engine active at a time so mobile browsers never lock the mic
+  useEffect(() => {
+    if (!useSmartMic) {
+      smartCapture.stop();
+    } else if (isListening) {
+      stopListening();
+    }
+  }, [useSmartMic, isListening, smartCapture, stopListening]);
+
+  // Broadcast live interim speech / voice activity to co-author when in a Story Room
   useEffect(() => {
     if (!room.isInRoom || appMode !== 'story') return;
     const speaker = activeScene?.speakers?.find((s) => s.id === activeSpeakerId);
-    if (isListening || interimHinglish) {
+    const activeSpeaking = useSmartMic
+      ? smartCapture.isSpeaking || smartCapture.isProcessing
+      : Boolean(interimHinglish || isListening);
+    if (activeSpeaking) {
       room.broadcastEvent('LIVE_STATUS', {
-        active: Boolean(interimHinglish || isListening),
-        speakerName: speaker?.name || 'Author 1',
-        text: interimHinglish
+        active: true,
+        speakerName: useSmartMic ? 'Voice detected' : (speaker?.name || 'Author 1'),
+        text: useSmartMic ? (smartCapture.isProcessing ? 'Transcribing…' : 'Speaking…') : interimHinglish
       });
     } else {
       room.broadcastEvent('LIVE_STATUS', { active: false });
     }
-  }, [room.isInRoom, appMode, isListening, interimHinglish, activeScene, activeSpeakerId]);
+  }, [
+    room.isInRoom,
+    appMode,
+    useSmartMic,
+    smartCapture.isSpeaking,
+    smartCapture.isProcessing,
+    isListening,
+    interimHinglish,
+    activeScene,
+    activeSpeakerId
+  ]);
 
   // Safe auto-learner: only learns when word count matches AND exactly one word changed
   const handleHinglishChange = useCallback((newText) => {
@@ -594,12 +787,12 @@ export function App() {
       const isInput = tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable;
       if (e.code === 'Space' && !isInput && !historyOpen && !vocabOpen) {
         e.preventDefault();
-        toggleListening();
+        activeToggleListening();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleListening, historyOpen, vocabOpen]);
+  }, [activeToggleListening, historyOpen, vocabOpen]);
 
   return (
     <div className={`app-container ${isCompact ? 'compact-window' : ''}`}>
@@ -618,7 +811,7 @@ export function App() {
           <Header
             appMode={appMode}
             setAppMode={setAppMode}
-            isListening={isListening}
+            isListening={activeIsListening}
             soundEnabled={soundEnabled}
             setSoundEnabled={setSoundEnabled}
             theme={theme}
@@ -632,19 +825,19 @@ export function App() {
 
           {insecureContext && (
             <div className="error-banner" role="alert">
-              Microphone access requires <strong>HTTPS</strong> on phones and remote devices. Deploy to <strong>Netlify</strong> (or open on <code>localhost</code>) to enable voice capture.
+              Microphone access requires <strong>HTTPS</strong> on phones and remote devices. Open your <strong>Netlify HTTPS</strong> link (or <code>localhost</code>) to enable voice capture.
             </div>
           )}
 
-          {!supported && (
+          {!activeSpeechSupported && (
             <div className="error-banner" role="alert">
-              Built-in voice recognition isn&apos;t supported in this browser (e.g., Firefox). Use <strong>Chrome/Edge</strong> or <strong>Safari</strong> for live mic — or type/paste Hindi (Devanagari) below to convert offline!
+              Microphone recording isn&apos;t supported in this browser. Open in <strong>Chrome/Edge</strong>, <strong>Safari</strong>, or <strong>Firefox</strong> — or type/paste Hindi (Devanagari) below to convert offline!
             </div>
           )}
 
-          {errorStatus && supported && (
+          {activeErrorStatus && activeSpeechSupported && (
             <div className="error-banner" role="alert">
-              {errorStatus}
+              {activeErrorStatus}
             </div>
           )}
 
@@ -667,12 +860,18 @@ export function App() {
               onUpdateLine={handleUpdateLine}
               onDeleteLine={handleDeleteLine}
               onUndoLastLine={handleUndoLastLine}
-              isListening={isListening}
-              onToggleListening={toggleListening}
+              isListening={activeIsListening}
+              isSpeaking={useSmartMic ? smartCapture.isSpeaking : false}
+              isProcessing={useSmartMic ? smartCapture.isProcessing : false}
+              micLevel={useSmartMic ? smartCapture.micLevel : 0}
+              voiceEngine={useSmartMic ? 'ai' : 'browser'}
+              enrolledVoiceCount={enrolledVoiceCount}
+              onResetVoices={handleResetVoices}
+              onToggleListening={activeToggleListening}
               interimHinglish={interimHinglish}
               interimDevanagari={interimDevanagari}
               customVocab={customVocab}
-              speechSupported={supported}
+              speechSupported={activeSpeechSupported}
               room={room}
               onToast={showToast}
             />

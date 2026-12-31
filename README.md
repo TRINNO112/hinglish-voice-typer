@@ -20,9 +20,10 @@
   - Responsive phone/tablet/desktop layout (`100dvh`, safe-area padding, sticky thumb-friendly dock).
   - Installable PWA (`manifest.webmanifest` + `sw.js` + PNG icons) with offline Hindi-to-Romanized conversion.
   - Screen Wake Lock during dictation, Android Chrome duplicate-result fix, and accessible keyboard focus / ARIA labels / reduced-motion support.
-- **Automatic Emotion Detection (Local + Optional Gemini/Gemma AI Fallback):**
-  - Works out of the box with zero API keys (combines live Web Audio voice loudness/pace with Hinglish/Devanagari/English phrasing cues and auto-punctuation).
-  - Optional server-side Netlify Function ([`netlify/functions/analyze-line.js`](netlify/functions/analyze-line.js)) runs an automatic free-tier fallback chain: **`gemini-3.5-flash-lite`** (500/day) → **`gemini-3.1-flash-lite`** (500/day) → **`gemma-4-26b-a4b-it`** (14,400/day) = **15,400 free refinements/day**, then falls back seamlessly to local instant detection if unconfigured, timed out, or rate-limited.
+- **Automatic Emotion & Voice Speaker Detection (Single-Stream Mic + Gemini/Gemma AI):**
+  - **Works across Chrome, Android, iOS Safari, Firefox, Edge, and Brave:** Uses a single conflict-free `MediaRecorder` + adaptive Voice Activity Detection stream (no `SpeechRecognition`/`getUserMedia` mic lock!) with a live audio-level ring in the dock.
+  - **Automatic Speaker Identification (zero manual switching):** [`netlify/functions/transcribe-audio.js`](netlify/functions/transcribe-audio.js) sends spoken turns + short session-only reference voice clips to **`gemini-3.5-flash-lite`** → **`gemini-3.1-flash-lite`** (1,000 free audio calls/day) so voices are automatically labeled **`Author 1`**, **`Author 2`**, etc. — even when two people talk back-to-back in one clip!
+  - **Text refinement fallback:** Typed lines and local fallback use [`netlify/functions/analyze-line.js`](netlify/functions/analyze-line.js) (**`gemini-3.5-flash-lite`** → **`gemini-3.1-flash-lite`** → **`gemma-4-26b-a4b-it`** = **15,400 free refinements/day**), then fall back seamlessly to local instant detection if unconfigured, timed out, or rate-limited.
 - **Transliteration Accuracy Fixes:**
   - Fixed colliding single-letter overrides (`ke`, `aayi`, `ji`), added `author` + 80+ storytelling/drama loanwords, ergative pronouns (`tumne`, `maine`, `humne`, `usne`, `aapne`), and `dono`/`teeno`.
   - Handles Devanagari danda (`।`) and NFC/nukta normalization cleanly.
