@@ -126,7 +126,7 @@ export const DEFAULT_HINGLISH_DICTIONARY = {
   'एक': 'ek', 'दो': 'do', 'तीन': 'teen', 'चार': 'chaar', 'पांच': 'paanch',
   'छह': 'chhah', 'सात': 'saat', 'आठ': 'aath', 'नौ': 'nau', 'दस': 'das',
   'सौ': 'sau', 'हजार': 'hazaar', 'लाख': 'lakh', 'करोड़': 'crore',
-  'सब': 'sab', 'कुछ': 'kuch', 'कोई': 'koi', 'लोग': 'log', 'बंद': 'band',
+  'सब': 'sab', 'कुछ': 'kuch', 'कोई': 'koi', 'दोनों': 'dono', 'तीनों': 'teeno', 'लोग': 'log', 'बंद': 'band',
   'चालू': 'chalu', 'शुरू': 'shuru', 'खत्म': 'khatam', 'पूरा': 'poora',
 
   // Courtesy & Salutations

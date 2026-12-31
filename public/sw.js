@@ -30,8 +30,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Only cache same-origin static assets (never intercept PeerJS, Google Fonts, or API calls)
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+  // Only cache same-origin static assets (never intercept PeerJS, Google Fonts, Netlify Functions, or local API calls)
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/.netlify/')
+  ) {
     return;
   }
 

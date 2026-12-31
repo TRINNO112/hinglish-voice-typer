@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Mic,
-  MicOff,
+  Square,
   Copy,
   Check,
   Download,
@@ -13,12 +13,10 @@ import {
   Users,
   Link2,
   LogOut,
-  Send,
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   RotateCcw,
-  Radio,
-  Sparkles,
   FileText
 } from 'lucide-react';
 import {
@@ -28,7 +26,6 @@ import {
   formatScriptMarkdown,
   formatScriptText,
   getEmotionMeta,
-  getSafeInitials,
   normalizeRoomCode,
   slugifyFilename
 } from '../utils/story';
@@ -87,19 +84,16 @@ export function StoryMode({
     : null;
   const lastDetectionMeta = lastDetection ? getEmotionMeta(lastDetection.emotion) : null;
 
-  // Auto-open room panel if user arrives via ?room=CODE
   useEffect(() => {
     if (room.isInRoom) setShowRoomPanel(true);
   }, [room.isInRoom]);
 
-  // Smooth scroll when a new dialogue line arrives
   useEffect(() => {
     if (feedEndRef.current) {
       feedEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [lineCount, interimHinglish]);
 
-  // Keyboard shortcuts: 1-9 to switch speakers (when not typing in an input)
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = document.activeElement?.tagName?.toLowerCase();
@@ -155,7 +149,7 @@ export function StoryMode({
     const ok = await copyToClipboard(formatted);
     if (ok) {
       setCopiedScript(true);
-      onToast('Script copied! Paste into WhatsApp, Docs, or Notes.');
+      onToast('Script copied to clipboard');
       setTimeout(() => setCopiedScript(false), 1800);
     }
   };
@@ -164,7 +158,7 @@ export function StoryMode({
     const formatted = formatScriptText(activeScene, showDevanagariInScript);
     if (!formatted) return;
     const result = await shareText({
-      title: activeScene?.title || 'BoloHinglish Story Script',
+      title: activeScene?.title || 'BoloHinglish Script',
       text: formatted
     });
     if (!result.shared && result.reason !== 'cancelled') {
@@ -177,7 +171,7 @@ export function StoryMode({
     if (!formatted) return;
     downloadTextFile(`${slugifyFilename(activeScene.title)}.txt`, formatted);
     setShowExportMenu(false);
-    onToast('Downloaded .txt script!');
+    onToast('Saved as .txt');
   };
 
   const handleDownloadMd = () => {
@@ -185,7 +179,7 @@ export function StoryMode({
     if (!formatted) return;
     downloadTextFile(`${slugifyFilename(activeScene.title)}.md`, formatted, 'text/markdown;charset=utf-8');
     setShowExportMenu(false);
-    onToast('Downloaded .md script!');
+    onToast('Saved as .md');
   };
 
   const handleCopyInviteLink = async () => {
@@ -193,7 +187,7 @@ export function StoryMode({
     const ok = await copyToClipboard(invite);
     if (ok) {
       setCopiedInvite(true);
-      onToast('Room invite link copied! Send it to the other author.');
+      onToast('Invite link copied');
       setTimeout(() => setCopiedInvite(false), 1800);
     }
   };
@@ -201,8 +195,8 @@ export function StoryMode({
   const handleShareInvite = async () => {
     const invite = buildRoomInviteUrl(room.roomCode);
     const result = await shareText({
-      title: `Join BoloHinglish Story Room ${room.roomCode}`,
-      text: `Join my live Hinglish story room (Code: ${room.roomCode}): ${invite}`
+      title: `Join BoloHinglish Room ${room.roomCode}`,
+      text: `Join my Hinglish story room (${room.roomCode}): ${invite}`
     });
     if (!result.shared && result.reason !== 'cancelled') {
       await handleCopyInviteLink();
@@ -211,8 +205,7 @@ export function StoryMode({
 
   const handleJoinSubmit = (e) => {
     e.preventDefault();
-    const ok = room.joinRoom(joinInput);
-    if (ok) {
+    if (room.joinRoom(joinInput)) {
       setJoinInput('');
     }
   };
@@ -232,31 +225,24 @@ export function StoryMode({
   };
 
   const statusMeta = (() => {
-    if (!room.isInRoom) return { label: 'Same device', cls: 'solo' };
-    if (room.status === 'connected') return { label: `Live · ${room.peerCount + 1} devices`, cls: 'connected' };
+    if (!room.isInRoom) return { label: 'Room Sync', cls: 'solo' };
+    if (room.status === 'connected') return { label: `Live · ${room.peerCount + 1}`, cls: 'connected' };
     if (room.status === 'waiting') return { label: `Waiting · ${room.roomCode}`, cls: 'waiting' };
-    if (room.status === 'connecting') return { label: 'Connecting...', cls: 'waiting' };
-    return { label: 'Local backup', cls: 'error' };
+    if (room.status === 'connecting') return { label: 'Connecting…', cls: 'waiting' };
+    return { label: 'Local only', cls: 'error' };
   })();
 
   const speakerMap = new Map(speakers.map((s) => [s.id, s]));
 
   return (
     <section className="story-mode" aria-label="Two-author story script studio">
-      {/* Scene Top Bar */}
-      <div className="story-toolbar card-surface">
-        <div className="story-scene-meta">
-          <div className="scene-select-row">
-            <label htmlFor="scene-title-input" className="sr-only">Scene title</label>
-            <input
-              id="scene-title-input"
-              type="text"
-              value={activeScene?.title || ''}
-              onChange={(e) => onRenameScene(e.target.value)}
-              placeholder="Scene title..."
-              className="scene-title-input"
-              maxLength={60}
-            />
+      {/* Open Editorial Scene Heading */}
+      <div className="scene-head">
+        <div className="scene-title-block">
+          <div className="scene-kicker">
+            <span>
+              {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+            </span>
             {scenes.length > 1 && (
               <select
                 aria-label="Switch saved scene"
@@ -273,51 +259,56 @@ export function StoryMode({
             )}
             <button
               type="button"
-              className="chip-action-btn"
+              className="text-action-btn"
               onClick={onCreateScene}
-              title="Start a new scene"
               aria-label="Start a new scene"
             >
-              <Plus size={14} />
-              <span>New Scene</span>
+              <Plus size={12} />
+              <span>New scene</span>
             </button>
           </div>
-          <p className="story-scene-hint">
-            {lineCount} {lineCount === 1 ? 'line' : 'lines'} · Same device or two devices via Room Code
-          </p>
+          <label htmlFor="scene-title-input" className="sr-only">Scene title</label>
+          <input
+            id="scene-title-input"
+            type="text"
+            value={activeScene?.title || ''}
+            onChange={(e) => onRenameScene(e.target.value)}
+            placeholder="Untitled scene"
+            className="scene-title-input"
+            maxLength={60}
+          />
         </div>
 
-        <div className="story-toolbar-actions">
+        <div className="scene-actions">
           <button
             type="button"
-            className={`room-toggle-pill ${statusMeta.cls}`}
+            className={`room-status-btn ${statusMeta.cls}`}
             onClick={() => setShowRoomPanel((v) => !v)}
             aria-expanded={showRoomPanel}
           >
-            <Radio size={14} />
+            <span className="status-indicator" aria-hidden="true" />
             <span>{statusMeta.label}</span>
-            {showRoomPanel ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
 
           <button
             type="button"
-            className="action-btn btn-primary compact-btn"
+            className={`btn-ink ${copiedScript ? 'copied' : ''}`}
             onClick={handleCopyScript}
             disabled={lineCount === 0}
           >
-            {copiedScript ? <Check size={15} /> : <Copy size={15} />}
-            <span>{copiedScript ? 'Copied' : 'Copy Script'}</span>
+            {copiedScript ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copiedScript ? 'Copied' : 'Copy'}</span>
           </button>
 
           {canWebShare() && (
             <button
               type="button"
-              className="action-btn btn-secondary compact-btn"
+              className="btn-quiet"
               onClick={handleShareScript}
               disabled={lineCount === 0}
               aria-label="Share script"
             >
-              <Share2 size={15} />
+              <Share2 size={14} />
               <span className="hide-xs">Share</span>
             </button>
           )}
@@ -325,13 +316,13 @@ export function StoryMode({
           <div className="export-dropdown-wrap">
             <button
               type="button"
-              className="action-btn btn-secondary compact-btn"
+              className="btn-quiet"
               onClick={() => setShowExportMenu((v) => !v)}
               disabled={lineCount === 0}
               aria-expanded={showExportMenu}
               aria-label="Export options"
             >
-              <Download size={15} />
+              <Download size={14} />
               <span className="hide-xs">Export</span>
             </button>
             {showExportMenu && (
@@ -341,7 +332,7 @@ export function StoryMode({
                   Download .txt
                 </button>
                 <button type="button" role="menuitem" onClick={handleDownloadMd}>
-                  <Sparkles size={14} />
+                  <FileText size={14} />
                   Download .md
                 </button>
                 <button
@@ -353,7 +344,7 @@ export function StoryMode({
                   }}
                 >
                   <Check size={14} style={{ opacity: showDevanagariInScript ? 1 : 0.25 }} />
-                  Include Hindi script
+                  Include Devanagari
                 </button>
               </div>
             )}
@@ -361,30 +352,24 @@ export function StoryMode({
         </div>
       </div>
 
-      {/* Collapsible Two-Device Live Room Sync Panel */}
+      {/* Collapsible Two-Device Room Sync Tray */}
       {showRoomPanel && (
-        <div className="room-panel card-surface" aria-label="Two-device live room controls">
-          <div className="room-panel-header">
-            <div className="room-panel-title">
-              <Users size={16} />
-              <span>Two-Device Live Room (Netlify + Direct Sync)</span>
+        <div className="room-tray" aria-label="Two-device live room controls">
+          <div className="room-tray-head">
+            <div className="room-tray-title">
+              <Users size={14} />
+              <span>Write together on two devices</span>
             </div>
-            <p className="room-panel-desc">
-              Enacting together on one device? You don&apos;t even need a room. On separate phones or laptops? Host a room and send the link!
+            <p className="room-tray-desc">
+              Sharing one phone or laptop? No room needed. Apart? Host a room and send the invite link so both scripts stay synced live.
             </p>
           </div>
 
           {!room.isInRoom ? (
             <div className="room-setup-row">
-              <button
-                type="button"
-                className="action-btn btn-primary"
-                onClick={() => room.hostRoom()}
-              >
-                <Radio size={15} />
-                <span>Host Live Room</span>
+              <button type="button" className="btn-ink" onClick={() => room.hostRoom()}>
+                Host room
               </button>
-
               <form className="room-join-form" onSubmit={handleJoinSubmit}>
                 <label htmlFor="room-code-input" className="sr-only">Room code</label>
                 <input
@@ -392,37 +377,37 @@ export function StoryMode({
                   type="text"
                   value={joinInput}
                   onChange={(e) => setJoinInput(normalizeRoomCode(e.target.value))}
-                  placeholder="Enter code (e.g. K7P2M9)"
+                  placeholder="Room code"
                   className="room-code-input"
                   maxLength={10}
                 />
-                <button type="submit" className="action-btn btn-secondary" disabled={joinInput.length < 4}>
-                  Join Room
+                <button type="submit" className="btn-quiet" disabled={joinInput.length < 4}>
+                  Join
                 </button>
               </form>
             </div>
           ) : (
             <div className="room-active-row">
               <div className="room-code-badge-box">
-                <span className="room-code-label">ROOM CODE</span>
+                <span className="room-code-label">CODE</span>
                 <strong className="room-code-value">{room.roomCode}</strong>
                 <span className={`room-role-tag ${room.role}`}>
                   {room.role === 'host' ? 'Host' : 'Joined'}
                 </span>
               </div>
               <div className="room-active-actions">
-                <button type="button" className="action-btn btn-secondary compact-btn" onClick={handleCopyInviteLink}>
-                  {copiedInvite ? <Check size={14} /> : <Link2 size={14} />}
-                  <span>{copiedInvite ? 'Link Copied' : 'Copy Invite Link'}</span>
+                <button type="button" className="btn-quiet" onClick={handleCopyInviteLink}>
+                  {copiedInvite ? <Check size={13} /> : <Link2 size={13} />}
+                  <span>{copiedInvite ? 'Copied' : 'Copy link'}</span>
                 </button>
                 {canWebShare() && (
-                  <button type="button" className="action-btn btn-secondary compact-btn" onClick={handleShareInvite}>
-                    <Share2 size={14} />
-                    <span>Send Invite</span>
+                  <button type="button" className="btn-quiet" onClick={handleShareInvite}>
+                    <Share2 size={13} />
+                    <span>Invite</span>
                   </button>
                 )}
-                <button type="button" className="action-btn btn-danger compact-btn" onClick={room.leaveRoom}>
-                  <LogOut size={14} />
+                <button type="button" className="btn-quiet danger" onClick={room.leaveRoom}>
+                  <LogOut size={13} />
                   <span>Leave</span>
                 </button>
               </div>
@@ -437,14 +422,9 @@ export function StoryMode({
         </div>
       )}
 
-      {/* Speaker / Author Selector */}
-      <div className="speakers-strip card-surface" aria-label="Speakers and character names">
-        <div className="strip-label-row">
-          <span className="strip-label">Who is speaking?</span>
-          <span className="strip-hint desktop-only-hint">Tap to switch or press 1–{Math.min(speakers.length, 9)} · Pencil renames any role</span>
-        </div>
-
-        <div className="speaker-pills-grid">
+      {/* Compact Inline Cast & Auto-Tone Bar */}
+      <div className="stage-bar">
+        <div className="cast-row" aria-label="Speakers and character names">
           {speakers.map((speaker, idx) => {
             const isSelected = speaker.id === activeSpeaker?.id;
             const isEditing = editingSpeakerId === speaker.id;
@@ -452,7 +432,7 @@ export function StoryMode({
             return (
               <div
                 key={speaker.id}
-                className={`speaker-card ${isSelected ? 'selected' : ''}`}
+                className={`speaker-pill ${isSelected ? 'selected' : ''}`}
                 style={{ '--speaker-color': speaker.color }}
               >
                 {isEditing ? (
@@ -469,9 +449,7 @@ export function StoryMode({
                       onChange={(e) => setSpeakerDraft(e.target.value)}
                       onBlur={() => handleCommitRenameSpeaker(speaker.id)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Escape') {
-                          setEditingSpeakerId(null);
-                        }
+                        if (e.key === 'Escape') setEditingSpeakerId(null);
                       }}
                       className="speaker-rename-input"
                       aria-label={`Rename ${speaker.name}`}
@@ -487,9 +465,9 @@ export function StoryMode({
                       onClick={() => onSelectSpeaker(speaker.id)}
                       aria-pressed={isSelected}
                     >
-                      <span className="speaker-avatar">{getSafeInitials(speaker.name)}</span>
+                      <span className="speaker-dot" aria-hidden="true" />
                       <span className="speaker-name-text">{speaker.name}</span>
-                      {idx < 9 && <kbd className="speaker-kbd desktop-only-hint">{idx + 1}</kbd>}
+                      {idx < 9 && <span className="speaker-kbd desktop-only-hint">{idx + 1}</span>}
                     </button>
                     <button
                       type="button"
@@ -498,7 +476,7 @@ export function StoryMode({
                       title={`Rename ${speaker.name}`}
                       aria-label={`Rename ${speaker.name}`}
                     >
-                      <Pencil size={13} />
+                      <Pencil size={11} />
                     </button>
                   </>
                 )}
@@ -517,96 +495,83 @@ export function StoryMode({
               }}
               aria-label="Add another character or speaker"
             >
-              <Plus size={15} />
-              <span>Add Role</span>
+              <Plus size={13} />
+              <span>Role</span>
             </button>
           )}
         </div>
-      </div>
 
-      {/* Automatic Emotion Detection Bar (No manual selection required!) */}
-      <div className="emotions-strip auto-emotion-strip card-surface" aria-label="Automatic emotion detection">
-        <div className="auto-emotion-row">
-          <div className="auto-emotion-left">
-            <span className={`auto-emotion-badge ${isAutoEmotion ? 'on' : 'manual'}`}>
-              <Sparkles size={13} />
-              <span>{isAutoEmotion ? 'Auto Emotion: ON' : `Locked: ${activeEmotionMeta?.emoji} ${activeEmotionMeta?.label}`}</span>
-            </span>
-            <span className="strip-hint">
-              {isAutoEmotion
-                ? lastDetectionMeta
-                  ? `Last guessed: ${lastDetectionMeta.emoji} ${lastDetectionMeta.label} (${lastDetection.source})`
-                  : 'Guesses mood & punctuation from your voice tone and words locally — no API key.'
-                : 'Manual override active for next line.'}
-            </span>
-          </div>
-
-          <div className="auto-emotion-actions">
-            {!isAutoEmotion && (
-              <button
-                type="button"
-                className="chip-action-btn primary"
-                onClick={() => {
-                  onSelectEmotion('auto');
-                  setShowManualEmotions(false);
-                }}
-              >
-                Back to Auto
-              </button>
-            )}
+        <div className="tone-status" aria-label="Automatic tone detection">
+          <span className="tone-label">
+            <span className={`tone-dot ${isAutoEmotion ? '' : 'manual'}`} aria-hidden="true" />
+            {isAutoEmotion
+              ? lastDetectionMeta
+                ? `Auto · ${lastDetectionMeta.stageLabel || 'neutral'}${lastDetection.source === 'Gemini' ? ' (Gemini)' : ''}`
+                : 'Auto tone'
+              : `Locked · ${activeEmotionMeta?.label}`}
+          </span>
+          {!isAutoEmotion && (
             <button
               type="button"
-              className="chip-action-btn"
-              onClick={() => setShowManualEmotions((v) => !v)}
-              aria-expanded={showManualEmotions}
-            >
-              <span>{showManualEmotions ? 'Hide Override' : 'Override'}</span>
-              {showManualEmotions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-          </div>
-        </div>
-
-        {showManualEmotions && (
-          <div className="emotion-chips-row override-row">
-            <button
-              type="button"
-              className={`emotion-chip ${isAutoEmotion ? 'active' : ''}`}
+              className="text-action-btn"
               onClick={() => {
                 onSelectEmotion('auto');
                 setShowManualEmotions(false);
               }}
-              aria-pressed={isAutoEmotion}
             >
-              <span aria-hidden="true">✨</span>
-              <span>Auto-Detect</span>
+              Reset
             </button>
-            {EMOTIONS.map((emo) => {
-              const active = emo.id === activeEmotion;
-              return (
-                <button
-                  key={emo.id}
-                  type="button"
-                  className={`emotion-chip ${active ? 'active' : ''}`}
-                  onClick={() => onSelectEmotion(emo.id)}
-                  aria-pressed={active}
-                >
-                  <span aria-hidden="true">{emo.emoji}</span>
-                  <span>{emo.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            className="text-action-btn"
+            onClick={() => setShowManualEmotions((v) => !v)}
+            aria-expanded={showManualEmotions}
+          >
+            <span>{showManualEmotions ? 'Close' : 'Override'}</span>
+            {showManualEmotions ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+        </div>
       </div>
 
-      {/* Dialogue Script Feed */}
-      <div className="script-feed-card card-surface">
-        <div className="script-feed-header">
-          <span className="card-tag primary">Story Script (Romanized Hindi)</span>
-          <div className="script-feed-header-actions">
+      {showManualEmotions && (
+        <div className="override-tray" aria-label="Manual tone override">
+          <button
+            type="button"
+            className={`emotion-chip ${isAutoEmotion ? 'active' : ''}`}
+            onClick={() => {
+              onSelectEmotion('auto');
+              setShowManualEmotions(false);
+            }}
+            aria-pressed={isAutoEmotion}
+          >
+            Auto
+          </button>
+          {EMOTIONS.map((emo) => {
+            const active = emo.id === activeEmotion;
+            return (
+              <button
+                key={emo.id}
+                type="button"
+                className={`emotion-chip ${active ? 'active' : ''}`}
+                onClick={() => onSelectEmotion(emo.id)}
+                aria-pressed={active}
+              >
+                <span>{emo.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* THE HERO — Archival Manuscript Sheet */}
+      <div className="manuscript-sheet">
+        <div className="manuscript-meta-bar">
+          <span className="manuscript-label">Manuscript · Romanized Hindi</span>
+          <div className="manuscript-tools">
             <button
               type="button"
-              className="toggle-text-btn"
+              className={`text-action-btn ${showDevanagariInScript ? 'active' : ''}`}
               onClick={() => setShowDevanagariInScript((v) => !v)}
             >
               {showDevanagariInScript ? 'Hide Hindi' : 'Show Hindi'}
@@ -615,20 +580,20 @@ export function StoryMode({
               <>
                 <button
                   type="button"
-                  className="toggle-text-btn"
+                  className="text-action-btn"
                   onClick={onUndoLastLine}
                   aria-label="Undo last dialogue line"
                 >
-                  <Undo2 size={13} />
+                  <Undo2 size={12} />
                   <span>Undo</span>
                 </button>
                 <button
                   type="button"
-                  className="toggle-text-btn danger-link"
+                  className="text-action-btn danger"
                   onClick={onClearScene}
                   aria-label="Clear scene lines"
                 >
-                  <RotateCcw size={13} />
+                  <RotateCcw size={12} />
                   <span>Clear</span>
                 </button>
               </>
@@ -636,23 +601,36 @@ export function StoryMode({
           </div>
         </div>
 
-        <div className="script-feed-list" role="log" aria-live="polite" aria-label="Story dialogue lines">
+        <div className="script-flow" role="log" aria-live="polite" aria-label="Story dialogue lines">
           {lineCount === 0 && !interimHinglish && !room.remoteLiveStatus ? (
-            <div className="script-empty-state">
-              <p className="empty-title">Ready to enact your scene!</p>
-              <p className="empty-subtitle">
-                Just pick <strong>Author 1</strong> or <strong>Author 2</strong> and speak — BoloHinglish automatically guesses your emotion and punctuation from your voice tone and words.
+            <div className="fresh-page">
+              <p className="fresh-page-title">Begin enacting your scene.</p>
+              <p className="fresh-page-copy">
+                Choose <strong>Author 1</strong> or <strong>Author 2</strong>, press the mic below, and speak naturally. Emotions and punctuation are inferred from your voice and phrasing automatically.
               </p>
-              <div className="empty-example">
-                <div><span className="ex-speaker a1">Author 1</span> <em>(angry)</em>: Tumne mujhe pehle kyun nahi bataya?!</div>
-                <div><span className="ex-speaker a2">Author 2</span> <em>(whispering)</em>: Main dar gayi thi... mujhe laga tum bura maan jaoge.</div>
-                <div className="ex-action">[Dono ek second ke liye chup ho jaate hain.]</div>
+
+              <div className="sample-excerpt" aria-hidden="true">
+                <div>
+                  <div className="sample-line-head" style={{ color: SPEAKER_PALETTE[0] }}>
+                    <span>Author 1</span>
+                    <em>(angry)</em>
+                  </div>
+                  <p className="sample-line-body">Tumne mujhe pehle kyun nahi bataya?!</p>
+                </div>
+                <div>
+                  <div className="sample-line-head" style={{ color: SPEAKER_PALETTE[1] }}>
+                    <span>Author 2</span>
+                    <em>(whispering)</em>
+                  </div>
+                  <p className="sample-line-body">Main dar gayi thi… mujhe laga tum bura maan jaoge.</p>
+                </div>
+                <p className="sample-action">[Dono ek pal ke liye chup ho jaate hain.]</p>
               </div>
             </div>
           ) : (
             (activeScene?.lines || []).map((line) => {
               const speaker = speakerMap.get(line.speakerId);
-              const color = speaker?.color || '#ec4899';
+              const color = speaker?.color || SPEAKER_PALETTE[0];
               const displayName = speaker?.name || line.speakerName || 'Author 1';
               const emoMeta = getEmotionMeta(line.emotion);
               const isAction = line.emotion === 'action';
@@ -661,15 +639,15 @@ export function StoryMode({
               return (
                 <article
                   key={line.id}
-                  className={`dialogue-line-card ${isAction ? 'is-action' : ''}`}
+                  className={`script-entry ${isAction ? 'is-action' : ''}`}
                   style={{ '--line-color': color }}
                 >
-                  <div className="dialogue-line-top">
-                    <div className="dialogue-meta-left">
+                  <div className="script-entry-head">
+                    <div className="script-entry-meta">
                       {!isAction && (
                         <button
                           type="button"
-                          className="dialogue-speaker-badge"
+                          className="script-speaker-btn"
                           onClick={() => {
                             const currentIndex = speakers.findIndex((s) => s.id === line.speakerId);
                             const nextSpeaker = speakers[(currentIndex + 1) % speakers.length];
@@ -677,15 +655,15 @@ export function StoryMode({
                               onUpdateLine(line.id, { speakerId: nextSpeaker.id, speakerName: nextSpeaker.name });
                             }
                           }}
-                          title="Tap to swap speaker"
+                          title="Click to switch speaker"
                         >
                           {displayName}
                         </button>
                       )}
                       <select
                         aria-label={`Emotion for line by ${displayName}`}
-                        title={line.autoDetected ? `Auto-detected via ${line.emotionSource || 'auto'} — tap to adjust` : 'Tap to adjust emotion'}
-                        className={`dialogue-emotion-select ${line.autoDetected ? 'auto-tagged' : ''}`}
+                        title={line.autoDetected ? `Auto-detected (${line.emotionSource || 'auto'}) — click to adjust` : 'Click to adjust tone'}
+                        className="script-emotion-inline"
                         value={line.emotion}
                         onChange={(e) => onUpdateLine(line.id, {
                           emotion: e.target.value,
@@ -695,13 +673,13 @@ export function StoryMode({
                       >
                         {EMOTIONS.map((emo) => (
                           <option key={emo.id} value={emo.id}>
-                            {emo.emoji} {emo.label}
+                            ({emo.stageLabel || 'neutral'})
                           </option>
                         ))}
                       </select>
                     </div>
 
-                    <div className="dialogue-line-actions">
+                    <div className="script-entry-actions">
                       <button
                         type="button"
                         className="line-icon-btn"
@@ -746,17 +724,17 @@ export function StoryMode({
                         autoFocus
                       />
                       <div className="line-edit-buttons">
-                        <button type="submit" className="chip-action-btn primary">Save</button>
-                        <button type="button" className="chip-action-btn" onClick={() => setEditingLineId(null)}>Cancel</button>
+                        <button type="submit" className="btn-ink">Save</button>
+                        <button type="button" className="btn-quiet" onClick={() => setEditingLineId(null)}>Cancel</button>
                       </div>
                     </form>
                   ) : (
                     <>
-                      <p className={`dialogue-text ${isAction ? 'action-text' : ''}`}>
+                      <p className={`script-dialogue ${isAction ? 'action-text' : ''}`}>
                         {isAction ? `[${line.text}]` : line.text}
                       </p>
                       {showDevanagariInScript && line.devanagari && (
-                        <p className="dialogue-devanagari" lang="hi">
+                        <p className="script-devanagari" lang="hi">
                           {line.devanagari}
                         </p>
                       )}
@@ -770,45 +748,45 @@ export function StoryMode({
             })
           )}
 
-          {/* Local live interim line */}
           {interimHinglish && (
             <div
-              className="dialogue-line-card live-interim"
-              style={{ '--line-color': activeSpeaker?.color || '#ec4899' }}
+              className="script-entry live-interim"
+              style={{ '--line-color': activeSpeaker?.color || SPEAKER_PALETTE[0] }}
             >
-              <div className="dialogue-line-top">
-                <span className="dialogue-speaker-badge">
-                  {activeSpeaker?.name || 'Author 1'}
-                </span>
-                <span className="live-indicator-pill">
-                  <span className="live-dot" />
-                  {isAutoEmotion && liveInterimGuess
-                    ? `✨ ${liveInterimGuess.emoji} ${liveInterimGuess.label} · guessing...`
-                    : `${activeEmotionMeta?.emoji || '💬'} ${activeEmotionMeta?.label || 'Neutral'} · speaking...`}
-                </span>
+              <div className="script-entry-head">
+                <div className="script-entry-meta">
+                  <span className="script-speaker-btn">{activeSpeaker?.name || 'Author 1'}</span>
+                  <span className="live-cue">
+                    <span className="live-dot" aria-hidden="true" />
+                    {isAutoEmotion && liveInterimGuess?.stageLabel
+                      ? `(${liveInterimGuess.stageLabel}…)`
+                      : activeEmotionMeta?.stageLabel
+                        ? `(${activeEmotionMeta.stageLabel})`
+                        : '(listening…)'}
+                  </span>
+                </div>
               </div>
-              <p className="dialogue-text">{interimHinglish}...</p>
+              <p className="script-dialogue">{interimHinglish}…</p>
               {showDevanagariInScript && interimDevanagari && (
-                <p className="dialogue-devanagari" lang="hi">{interimDevanagari}</p>
+                <p className="script-devanagari" lang="hi">{interimDevanagari}</p>
               )}
             </div>
           )}
 
-          {/* Remote co-author live interim line */}
           {room.remoteLiveStatus?.active && (
-            <div className="dialogue-line-card live-interim remote-live">
-              <div className="dialogue-line-top">
-                <span className="dialogue-speaker-badge remote">
-                  {room.remoteLiveStatus.speakerName || 'Co-author'} (remote)
-                </span>
-                <span className="live-indicator-pill">
-                  <span className="live-dot" />
-                  enacting live...
-                </span>
+            <div className="script-entry live-interim">
+              <div className="script-entry-head">
+                <div className="script-entry-meta">
+                  <span className="script-speaker-btn remote">
+                    {room.remoteLiveStatus.speakerName || 'Co-author'}
+                  </span>
+                  <span className="live-cue">
+                    <span className="live-dot" aria-hidden="true" />
+                    (speaking live…)
+                  </span>
+                </div>
               </div>
-              <p className="dialogue-text">
-                {room.remoteLiveStatus.text || 'Listening...'}
-              </p>
+              <p className="script-dialogue">{room.remoteLiveStatus.text || '…'}</p>
             </div>
           )}
 
@@ -816,49 +794,47 @@ export function StoryMode({
         </div>
       </div>
 
-      {/* Sticky Performance Dock (Thumb-friendly on phones & fast on desktop) */}
+      {/* Minimal Floating Studio Recorder Dock */}
       <div className="performance-dock">
         <div className="dock-inner">
           <button
             type="button"
             onClick={onToggleListening}
             className={`dock-mic-btn ${isListening ? 'listening' : ''}`}
-            style={{ '--active-speaker-color': activeSpeaker?.color || '#ec4899' }}
             aria-pressed={isListening}
-            aria-label={isListening ? 'Stop speaking' : `Speak as ${activeSpeaker?.name || 'Author 1'}`}
+            aria-label={isListening ? 'Stop recording' : `Speak as ${activeSpeaker?.name || 'Author 1'}`}
+            title={isListening ? 'Stop (Spacebar)' : 'Speak (Spacebar)'}
             disabled={!speechSupported}
           >
-            {isListening ? <MicOff size={22} /> : <Mic size={22} />}
-            <span>{isListening ? 'Stop' : 'Speak'}</span>
+            {isListening ? <Square size={16} fill="currentColor" /> : <Mic size={20} strokeWidth={1.9} />}
           </button>
 
-          <form className="dock-manual-form" onSubmit={handleManualSubmit}>
-            <div className="dock-context-chip" style={{ '--speaker-color': activeSpeaker?.color || '#ec4899' }}>
-              <span className="dot" />
-              <span>{activeSpeaker?.name || 'Author 1'}</span>
-              <span aria-hidden="true">
-                · {isAutoEmotion ? '✨ Auto' : `${activeEmotionMeta?.emoji} ${activeEmotionMeta?.label}`}
-              </span>
-            </div>
-            <div className="dock-input-row">
+          <form className="dock-composer" onSubmit={handleManualSubmit}>
+            <div className="dock-input-stack">
+              <div className="dock-context-line" style={{ '--speaker-color': activeSpeaker?.color || SPEAKER_PALETTE[0] }}>
+                <span className="dot" aria-hidden="true" />
+                <span>
+                  {activeSpeaker?.name || 'Author 1'} · {isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}
+                </span>
+              </div>
               <label htmlFor="manual-line-input" className="sr-only">Type or paste dialogue in Hindi or Hinglish</label>
               <input
                 id="manual-line-input"
                 type="text"
                 value={manualText}
                 onChange={(e) => setManualText(e.target.value)}
-                placeholder="Type Hindi or Hinglish..."
+                placeholder="Write or paste Hindi / Hinglish…"
                 className="dock-text-input"
               />
-              <button
-                type="submit"
-                className="dock-send-btn"
-                disabled={!manualText.trim()}
-                aria-label="Add dialogue line"
-              >
-                <Send size={16} />
-              </button>
             </div>
+            <button
+              type="submit"
+              className="dock-send-btn"
+              disabled={!manualText.trim()}
+              aria-label="Add dialogue line"
+            >
+              <ArrowUp size={16} strokeWidth={2.2} />
+            </button>
           </form>
         </div>
       </div>

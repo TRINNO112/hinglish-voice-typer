@@ -12,7 +12,7 @@ import { CustomVocabModal } from './components/CustomVocabModal';
 import { playCopySound, playClearSound } from './utils/audio';
 import { copyToClipboard } from './utils/clipboard';
 import { devanagariToHinglish } from './utils/transliterate';
-import { detectEmotion } from './utils/emotionDetector';
+import { detectEmotion, refineLineWithGemini } from './utils/emotionDetector';
 import {
   createDefaultScene,
   createDialogueLine,
@@ -33,12 +33,24 @@ export function App() {
   const [history, setHistory] = useState(() => readStorage('bolo_history', []));
   const [autoCopy, setAutoCopy] = useState(() => readStorage('bolo_autocopy', true));
   const [soundEnabled, setSoundEnabled] = useState(() => readStorage('bolo_sound', true));
+  const [theme, setTheme] = useState(() => readStorage('bolo_theme', 'paper'));
   const [appMode, setAppMode] = useState(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('room=')) {
       return 'story';
     }
     return readStorage('bolo_app_mode', 'story');
   });
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', theme);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', theme === 'ink' ? '#161311' : '#f3ede2');
+      }
+    }
+    try { localStorage.setItem('bolo_theme', JSON.stringify(theme)); } catch {}
+  }, [theme]);
 
   const [scenes, setScenes] = useState(() => {
     const saved = readStorage('bolo_story_scenes', null);
@@ -283,12 +295,57 @@ export function App() {
       emotionSource
     });
 
+    const contextLines = (scene?.lines || [])
+      .slice(-4)
+      .map((l) => `${l.speakerName} (${l.emotion}): ${l.text}`);
+
     updateActiveScene((prev) => ({
       ...prev,
       lines: [...prev.lines, line]
     }));
     addHistoryItem(`${line.speakerName}: ${line.text}`);
     roomRef.current.broadcastEvent('LINE_ADD', { line });
+
+    // Non-blocking AI upgrade when GEMINI_API_KEY is configured in Netlify
+    if (requestedEmotion === 'auto') {
+      const originalLineId = line.id;
+      const originalText = line.text;
+      refineLineWithGemini({
+        text: originalText,
+        devanagari,
+        speakerName: line.speakerName,
+        prosody: prosodyMetrics,
+        contextLines
+      }).then((aiResult) => {
+        if (!aiResult) return;
+        const patch = {
+          emotion: aiResult.emotion,
+          text: aiResult.text || originalText,
+          autoDetected: true,
+          emotionSource: 'Gemini'
+        };
+        let applied = false;
+        updateActiveScene((prev) => ({
+          ...prev,
+          lines: prev.lines.map((item) => {
+            // Respect any manual text/emotion edits made while Gemini was responding
+            if (item.id === originalLineId && item.autoDetected && item.text === originalText) {
+              applied = true;
+              return { ...item, ...patch };
+            }
+            return item;
+          })
+        }));
+        if (applied) {
+          setLastDetection({
+            emotion: aiResult.emotion,
+            confidence: aiResult.confidence,
+            source: 'Gemini'
+          });
+          roomRef.current.broadcastEvent('LINE_UPDATE', { lineId: originalLineId, patch });
+        }
+      });
+    }
   }, [updateActiveScene, addHistoryItem]);
 
   const handleUpdateLine = useCallback((lineId, patch) => {
@@ -543,7 +600,7 @@ export function App() {
   }, [toggleListening, historyOpen, vocabOpen]);
 
   return (
-    <div className={`app-container theme-expressive ${isCompact ? 'compact-window' : ''}`}>
+    <div className={`app-container ${isCompact ? 'compact-window' : ''}`}>
       {isCompact ? (
         <CompactMode
           isListening={isListening}
@@ -562,6 +619,8 @@ export function App() {
             isListening={isListening}
             soundEnabled={soundEnabled}
             setSoundEnabled={setSoundEnabled}
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'paper' ? 'ink' : 'paper'))}
             isCompact={isCompact}
             setIsCompact={setIsCompact}
             onOpenHistory={() => setHistoryOpen(true)}

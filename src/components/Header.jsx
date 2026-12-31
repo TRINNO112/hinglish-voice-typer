@@ -6,8 +6,8 @@ import {
   History,
   Maximize2,
   Minimize2,
-  Clapperboard,
-  Mic
+  Sun,
+  Moon
 } from 'lucide-react';
 
 export function Header({
@@ -16,6 +16,8 @@ export function Header({
   isListening,
   soundEnabled,
   setSoundEnabled,
+  theme = 'paper',
+  onToggleTheme,
   isCompact,
   setIsCompact,
   onOpenHistory,
@@ -24,7 +26,6 @@ export function Header({
 }) {
   const handleToggleCompact = async () => {
     if (!isCompact) {
-      // Try modern Document Picture-in-Picture (always-on-top cross-OS floating card in Chromium)
       if (typeof window !== 'undefined' && window.documentPictureInPicture?.requestWindow) {
         try {
           const pipWindow = await window.documentPictureInPicture.requestWindow({
@@ -34,8 +35,8 @@ export function Header({
           const iframe = pipWindow.document.createElement('iframe');
           iframe.src = `${window.location.origin}/?compact=true`;
           iframe.allow = 'microphone; clipboard-write';
-          iframe.style.cssText = 'border:0;width:100%;height:100%;display:block;background:#141416;';
-          pipWindow.document.body.style.cssText = 'margin:0;overflow:hidden;background:#141416;';
+          iframe.style.cssText = 'border:0;width:100%;height:100%;display:block;background:#171412;';
+          pipWindow.document.body.style.cssText = 'margin:0;overflow:hidden;background:#171412;';
           pipWindow.document.body.appendChild(iframe);
           return;
         } catch {
@@ -63,21 +64,19 @@ export function Header({
   return (
     <header className="header-container">
       <div className="logo-group">
-        <div className="logo-icon-box" aria-hidden="true">
-          <span className="logo-text">BH</span>
+        <div className="brand-mark">
+          <h1 className="brand-title">BoloHinglish</h1>
+          <span
+            className={`brand-dot ${isListening ? 'listening' : ''}`}
+            aria-hidden="true"
+            title={isListening ? 'Recording live' : undefined}
+          />
         </div>
-        <div>
-          <div className="brand-row">
-            <h1 className="brand-title">BoloHinglish</h1>
-            <span className="version-pill">v2.0</span>
-          </div>
-          <p className="brand-subtitle">Real-time Speech → Romanized Hindi &amp; Story Script</p>
-        </div>
+        <span className="brand-subtitle">Hinglish Story Studio</span>
       </div>
 
       <div className="header-controls">
-        {/* Mode switcher: Story Mode vs Quick Typer */}
-        <div className="mode-switcher" role="tablist" aria-label="Workspace mode">
+        <nav className="mode-switcher" role="tablist" aria-label="Workspace mode">
           <button
             type="button"
             role="tab"
@@ -85,8 +84,7 @@ export function Header({
             className={`mode-tab ${appMode === 'story' ? 'active' : ''}`}
             onClick={() => setAppMode('story')}
           >
-            <Clapperboard size={14} />
-            <span>Story Mode</span>
+            Script
           </button>
           <button
             type="button"
@@ -95,26 +93,21 @@ export function Header({
             className={`mode-tab ${appMode === 'typer' ? 'active' : ''}`}
             onClick={() => setAppMode('typer')}
           >
-            <Mic size={14} />
-            <span>Quick Typer</span>
+            Dictate
           </button>
-        </div>
+        </nav>
 
-        {/* Live status badge */}
-        <div className={`status-pill ${isListening ? 'active' : ''}`} aria-live="polite">
-          <span className={`status-dot ${isListening ? 'pulse' : ''}`} aria-hidden="true" />
-          <span className="status-text">{isListening ? 'Listening...' : 'Ready'}</span>
-        </div>
+        <span className="header-divider" aria-hidden="true" />
 
         <div className="header-actions">
           <button
             type="button"
             onClick={onOpenHistory}
             className="icon-btn"
-            title="Utterance History"
+            title="Saved history"
             aria-label={`Open utterance history (${historyCount} saved)`}
           >
-            <History size={16} />
+            <History size={16} strokeWidth={1.75} />
             {historyCount > 0 && <span className="btn-count-badge">{historyCount}</span>}
           </button>
 
@@ -122,32 +115,42 @@ export function Header({
             type="button"
             onClick={onOpenVocab}
             className="icon-btn"
-            title="Custom Names & Dictionary"
+            title="Names & dictionary"
             aria-label="Open custom names and dictionary"
           >
-            <BookOpen size={16} />
+            <BookOpen size={16} strokeWidth={1.75} />
           </button>
 
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={`icon-btn ${soundEnabled ? 'active-icon' : ''}`}
-            title={soundEnabled ? 'Acoustic Chimes Enabled' : 'Muted'}
+            title={soundEnabled ? 'Mute chimes' : 'Enable chimes'}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
           >
-            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            {soundEnabled ? <Volume2 size={16} strokeWidth={1.75} /> : <VolumeX size={16} strokeWidth={1.75} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="icon-btn"
+            title={theme === 'paper' ? 'Switch to Ink (dark) theme' : 'Switch to Paper (light) theme'}
+            aria-label={theme === 'paper' ? 'Switch to dark ink theme' : 'Switch to light paper theme'}
+          >
+            {theme === 'paper' ? <Moon size={16} strokeWidth={1.75} /> : <Sun size={16} strokeWidth={1.75} />}
           </button>
 
           <button
             type="button"
             onClick={handleToggleCompact}
-            className="icon-btn highlight desktop-only-btn"
-            title={isCompact ? 'Full App View' : 'Launch Floating Mini Bar'}
+            className="icon-btn mini-trigger desktop-only-btn"
+            title={isCompact ? 'Full app view' : 'Floating mini bar'}
             aria-label={isCompact ? 'Switch to full app view' : 'Launch floating mini bar'}
           >
-            {isCompact ? <Maximize2 size={16} /> : <Minimize2 size={16} />}
-            <span className="btn-label-text">{isCompact ? 'Full' : 'Mini Bar'}</span>
+            {isCompact ? <Maximize2 size={14} strokeWidth={1.75} /> : <Minimize2 size={14} strokeWidth={1.75} />}
+            <span>{isCompact ? 'Full' : 'Mini'}</span>
           </button>
         </div>
       </div>

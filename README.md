@@ -13,13 +13,18 @@
   - **Two-Device Live Room Sync:** Host a live Room Code (`?room=CODE`) using WebRTC (`PeerJS`) + `BroadcastChannel` so two co-authors on separate phones or laptops see each other's dialogue lines and live speaking indicator in real time — no backend server required on Netlify.
 - **Quick Typer Mode & Floating Mini Bar:**
   - Dual Romanized Hindi / Devanagari stream, wired **Backspace Word** button & voice commands (`"Backspace"` / `"Hatao"`), case-preserving **Custom Names & Dictionary** with JSON Export/Import, and delta-only Document Picture-in-Picture / Mini Bar mode.
+- **Editorial Screenplay Studio Design:**
+  - Warm archival **Paper** default theme + one-tap **Ink** dark espresso toggle (`Newsreader` serif + `DM Sans` + `Noto Sans Devanagari`).
+  - Open manuscript page layout with small-caps speaker cues, inline italic *(emotion)* parentheticals, centered ochre `[stage beats]`, and a minimal floating recorder dock.
 - **Cross-Device & PWA Ready:**
-  - Responsive phone/tablet/desktop layout (`100dvh`, safe-area padding, sticky thumb-friendly dock, `Noto Sans Devanagari` font fallback).
+  - Responsive phone/tablet/desktop layout (`100dvh`, safe-area padding, sticky thumb-friendly dock).
   - Installable PWA (`manifest.webmanifest` + `sw.js` + PNG icons) with offline Hindi-to-Romanized conversion.
   - Screen Wake Lock during dictation, Android Chrome duplicate-result fix, and accessible keyboard focus / ARIA labels / reduced-motion support.
+- **Automatic Emotion Detection (Local + Optional Gemini AI):**
+  - Works out of the box with zero API keys (combines live Web Audio voice loudness/pace with Hinglish/Devanagari/English phrasing cues and auto-punctuation).
+  - Optional server-side Netlify Function ([`netlify/functions/analyze-line.js`](netlify/functions/analyze-line.js)) defaults to **`gemini-3.5-flash-lite`** for smarter nuance, sarcasm detection, and natural Romanized punctuation — automatically falling back to local detection if unconfigured or rate-limited.
 - **Transliteration Accuracy Fixes:**
-  - Removed colliding single-letter dictionary overrides so words like `ke`, `aayi`, and `ji` stay intact (`"राम के घर"` → `"ram ke ghar"`, `"वो कल आई थी"` → `"woh kal aayi thi"`, `"हाँ जी भाई"` → `"haan ji bhai"`).
-  - Uppercase letters trigger only inside keyboard shortcuts (`Ctrl+K`, `Windows+H`, `Ctrl+Alt+B`).
+  - Fixed colliding single-letter overrides (`ke`, `aayi`, `ji`), added `author` + 80+ storytelling/drama loanwords, ergative pronouns (`tumne`, `maine`, `humne`, `usne`, `aapne`), and `dono`/`teeno`.
   - Handles Devanagari danda (`।`) and NFC/nukta normalization cleanly.
 
 ---
@@ -30,8 +35,12 @@ Phones require **HTTPS** for microphone access. A ready-to-use [`netlify.toml`](
 
 1. Push this repo to GitHub.
 2. In Netlify, choose **Add new site → Import an existing project** and select this repo.
-3. Build settings are detected automatically (`npm run build`, publish `dist`).
-4. Share the generated `https://<your-site>.netlify.app` link — both authors can open it on Android, iPhone, Windows, macOS, or Linux and even tap **Add to Home Screen**.
+3. Build settings are detected automatically (`npm run build`, publish `dist`, functions `netlify/functions`).
+4. *(Optional — enable Gemini AI tone refinement)*: Go to **Site configuration → Environment variables** and add:
+   - `GEMINI_API_KEY` = your Google AI Studio key *(kept server-side only — never exposed in the browser)*
+   - `GEMINI_MODEL` *(optional)* = `gemini-3.5-flash-lite` (default, free-tier friendly) or `gemini-3.8-flash` / `gemini-helium`
+   Then trigger a redeploy in Netlify.
+5. Share the generated `https://<your-site>.netlify.app` link — both authors can open it on Android, iPhone, Windows, macOS, or Linux and tap **Add to Home Screen**.
 
 ---
 

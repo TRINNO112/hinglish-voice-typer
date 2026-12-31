@@ -5,14 +5,14 @@
  */
 
 export const SPEAKER_PALETTE = [
-  '#ec4899', // Magenta Pink
-  '#3b82f6', // Cobalt Blue
-  '#10b981', // Emerald
-  '#f59e0b', // Amber
-  '#8b5cf6', // Violet
-  '#06b6d4', // Cyan
-  '#f97316', // Orange
-  '#84cc16'  // Lime
+  '#b83b2a', // Terracotta / Vermilion Ink
+  '#1d5464', // Prussian Teal Ink
+  '#4e6e46', // Botanical Sage / Olive Ink
+  '#9a6a16', // Warm Ochre Ink
+  '#7a4b5d', // Dusty Fig / Plum Ink
+  '#3e5c76', // Slate Indigo Ink
+  '#a25128', // Burnt Sienna Ink
+  '#524d47'  // Warm Graphite Ink
 ];
 
 export const EMOTIONS = [

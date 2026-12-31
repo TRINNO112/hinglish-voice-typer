@@ -47,10 +47,10 @@ export function OutputGrid({
     if (!prefersReducedMotion()) {
       try {
         confetti({
-          particleCount: 30,
-          spread: 55,
+          particleCount: 24,
+          spread: 48,
           origin: { y: 0.8 },
-          colors: ['#db2777', '#2563eb', '#16a34a', '#d97706']
+          colors: ['#b83b2a', '#1d5464', '#9a6a16', '#4e6e46']
         });
       } catch {
         // optional celebration
@@ -140,8 +140,8 @@ export function OutputGrid({
                 title="Remove last word from both panels"
                 aria-label="Backspace last word"
               >
-                <Delete size={15} />
-                <span>Backspace Word</span>
+                <Delete size={14} />
+                <span>Undo Word</span>
               </button>
 
               <button

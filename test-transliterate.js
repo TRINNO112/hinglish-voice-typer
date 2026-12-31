@@ -193,4 +193,11 @@ assert.equal(loudProsody.polishedText, 'bahar aao abhi!');
 console.log('✅ PASS: Auto-emotion loud voice prosody -> angry!');
 passed++;
 
-console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 13} passed`);
+const actionBeatText = devanagariToHinglish('दोनों एक पल के लिए चुप हो जाते हैं');
+assert.equal(actionBeatText, 'dono ek pal ke liye chup ho jaate hain');
+const actionBeat = detectEmotion(actionBeatText, 'दोनों एक पल के लिए चुप हो जाते हैं');
+assert.equal(actionBeat.emotion, 'action');
+console.log('✅ PASS: Narrative action beat (dono chup ho jaate hain -> action, not angry)');
+passed++;
+
+console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 14} passed`);

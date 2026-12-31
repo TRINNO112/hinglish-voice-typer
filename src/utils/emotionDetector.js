@@ -28,8 +28,8 @@ const RULES = [
   {
     id: 'angry',
     patterns: [
-      /\b(gussa|gusse|bakwa+s|chup\s*(kar|ho|rah)|shut\s*up|bewakoof|idiot|stupid|nonsense|kamina|kamine|harami|saale|himmat\s+kaise|how\s+dare|niklo|dafa|bhaad|dimag\s+kharab|dimag\s+mat\s+kha|had\s+hoti|khabardar|dhokha|jhooth[aei]?|jhoot[aei]?|ghussa|nafrat|hate\s+you|band\s+kar|tod\s+dunga|maar\s+dunga|thappad|barbad|laanat|furious|kyun\s+nahi\s+bataya)\b/i,
-      /(गुस्सा|गुस्से|बकवास|चुप\s*हो|चुप\s*कर|बेवकूफ|हिम्मत\s+कैसे|निकलो|दफा|दिमाग\s+खराब|खबरदार|धोखा|झूठ|नफरत|थप्पड़|मार\s+दूंगा|बंद\s+कर|क्यों\s+नहीं\s+बताया)/
+      /\b(gussa|gusse|bakwa+s|chup\s*(kar|karo|ho\s*jao?|rah(o|na)?)(?!\s*(jaat|gay|the|thi|tha))|shut\s*up|bewakoof|idiot|stupid|nonsense|kamina|kamine|harami|saale|himmat\s+kaise|how\s+dare|niklo|dafa|bhaad|dimag\s+kharab|dimag\s+mat\s+kha|had\s+hoti|khabardar|dhokha|jhooth[aei]?|jhoot[aei]?|ghussa|nafrat|hate\s+you|band\s+kar|tod\s+dunga|maar\s+dunga|thappad|barbad|laanat|furious|kyun\s+nahi\s+bataya)\b/i,
+      /(गुस्सा|गुस्से|बकवास|चुप\s*कर|चुप\s*हो\s*जाओ|बेवकूफ|हिम्मत\s+कैसे|निकलो|दफा|दिमाग\s+खराब|खबरदार|धोखा|झूठ|नफरत|थप्पड़|मार\s+दूंगा|बंद\s+कर|क्यों\s+नहीं\s+बताया)/
     ],
     weight: 3.0
   },
@@ -94,10 +94,11 @@ const RULES = [
     id: 'action',
     patterns: [
       /^\[.*\]$/,
-      /\b(dono\s+(ek\s+second\s+ke\s+liye\s+)?chup|darwaza\s+(khulta|band|khol)|andhera\s+(chha|ho)|piche\s+se\s+aawaz|aawaz\s+aati|mud\s+kar\s+dekh|fade\s+(in|out)|cut\s+to|camera\s+zoom|sannata|khamoshi\s+chha|ek\s+pal\s+baad|thodi\s+der\s+baad|scene\s+change|lights?\s+(off|dim|on))\b/i,
-      /(दोनों\s+.*चुप|दरवाज़ा\s+(खुलता|बंद)|अंधेरा\s+छा|आवाज़\s+आती|सन्नाटा|खामोशी\s+छा|थोड़ी\s+देर\s+बाद)/
+      /\b(dono|donon|teeno|sab)\b.*\b(chup(\s+ho)?|khamosh)\b/i,
+      /\b(chup\s+ho\s+jaat[aei]|chup\s+ho\s+gay[aei]|ek\s+pal\s+ke\s+liye|ek\s+second\s+ke\s+liye|darwaza\s+(khulta|band|khol)|andhera\s+(chha|ho)|piche\s+se\s+aawaz|aawaz\s+aati|mud\s+kar\s+dekh|fade\s+(in|out)|cut\s+to|camera\s+zoom|sannata|khamoshi\s+chha|thodi\s+der\s+baad|scene\s+change|lights?\s+(off|dim|on))\b/i,
+      /(दोनों.*चुप|एक\s+पल\s+के\s+लिए|दरवाज़ा\s+(खुलता|बंद)|अंधेरा\s+छा|आवाज़\s+आती|सन्नाटा|खामोशी\s+छा|थोड़ी\s+देर\s+बाद)/
     ],
-    weight: 3.0
+    weight: 3.4
   }
 ];
 
@@ -257,3 +258,62 @@ export function detectEmotion(hinglishText, devanagariText = '', prosody = null)
     polishedText: polishPunctuation(hinglishText, bestEmotion)
   };
 }
+
+let geminiEndpointDisabledForSession = false;
+
+/**
+ * Optionally refines a finalized Story Mode line using the secure Netlify Function
+ * backed by GEMINI_API_KEY (default model: gemini-3.5-flash-lite).
+ * Returns null gracefully when unconfigured, offline, rate-limited, or on local dev.
+ */
+export async function refineLineWithGemini({
+  text,
+  devanagari = '',
+  speakerName = 'Author 1',
+  prosody = null,
+  contextLines = []
+}) {
+  if (geminiEndpointDisabledForSession || typeof window === 'undefined' || !text) {
+    return null;
+  }
+
+  try {
+    const res = await fetch('/.netlify/functions/analyze-line', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        devanagari,
+        speakerName,
+        prosody,
+        contextLines: contextLines.slice(-4)
+      })
+    });
+
+    // Local Vite dev server / static hosts without Netlify Functions
+    if (res.status === 404 || res.status === 405) {
+      geminiEndpointDisabledForSession = true;
+      return null;
+    }
+
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    if (!data?.available) {
+      if (data?.reason === 'missing_key') {
+        geminiEndpointDisabledForSession = true;
+      }
+      return null;
+    }
+
+    return {
+      emotion: data.emotion,
+      text: data.text,
+      confidence: data.confidence,
+      model: data.model
+    };
+  } catch {
+    return null;
+  }
+}
+
