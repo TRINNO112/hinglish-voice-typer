@@ -325,26 +325,28 @@ export function App() {
           autoDetected: true,
           emotionSource: sourceLabel
         };
-        let applied = false;
+        const currentLines = activeSceneRef.current?.lines || [];
+        const currentLine = currentLines.find((item) => item.id === originalLineId);
+        // Respect any manual text/emotion edits (or scene switches) made while the AI model responded
+        if (!currentLine || !currentLine.autoDetected || currentLine.text !== originalText) {
+          return;
+        }
         updateActiveScene((prev) => ({
           ...prev,
-          lines: prev.lines.map((item) => {
-            // Respect any manual text/emotion edits made while the AI model was responding
-            if (item.id === originalLineId && item.autoDetected && item.text === originalText) {
-              applied = true;
-              return { ...item, ...patch };
-            }
-            return item;
-          })
+          lines: prev.lines.map((item) =>
+            item.id === originalLineId && item.autoDetected && item.text === originalText
+              ? { ...item, ...patch }
+              : item
+          )
         }));
-        if (applied) {
+        if (currentLines[currentLines.length - 1]?.id === originalLineId) {
           setLastDetection({
             emotion: aiResult.emotion,
             confidence: aiResult.confidence,
             source: sourceLabel
           });
-          roomRef.current.broadcastEvent('LINE_UPDATE', { lineId: originalLineId, patch });
         }
+        roomRef.current.broadcastEvent('LINE_UPDATE', { lineId: originalLineId, patch });
       });
     }
   }, [updateActiveScene, addHistoryItem]);
