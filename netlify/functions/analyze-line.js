@@ -76,7 +76,7 @@ async function tryModel({ model, apiKey, prompt, timeoutMs }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const generationConfig = {
     temperature: 0.15,
-    maxOutputTokens: 220,
+    maxOutputTokens: 400,
     ...(isGemma ? {} : { responseMimeType: 'application/json' })
   };
 
@@ -164,6 +164,7 @@ export async function handler(event) {
     'Rules:',
     '- Prefer "action" for third-person stage narration (e.g., "dono ek pal ke liye chup ho jaate hain").',
     '- Never translate Hindi sentences into English meaning.',
+    '- Always keep English words and Hindi words cleanly separated with spaces (e.g., "office mein", "call karo", "whatsapp par", "ho gaya", "kar raha" — never combine them like "officemein" or "hogaya").',
     '- Use voice delivery hints and recent scene context to catch sarcasm, whispers, anger, or tenderness.',
     '',
     `Speaker: ${speakerName}`,

@@ -11,7 +11,7 @@ import { HistoryDrawer } from './components/HistoryDrawer';
 import { CustomVocabModal } from './components/CustomVocabModal';
 import { playCopySound, playClearSound } from './utils/audio';
 import { copyToClipboard } from './utils/clipboard';
-import { devanagariToHinglish, isVoiceBackspaceCommand } from './utils/transliterate';
+import { devanagariToHinglish, isVoiceBackspaceCommand, separateHinglishWords } from './utils/transliterate';
 import {
   detectEmotion,
   refineLineWithGemini,
@@ -266,6 +266,9 @@ export function App() {
   const [voiceEngine, setVoiceEngine] = useState('ai');
   const voiceRefsRef = useRef({});
   const [enrolledVoiceCount, setEnrolledVoiceCount] = useState(0);
+  const pendingClipsRef = useRef([]);
+  const flushingQueueRef = useRef(false);
+  const [pendingClipCount, setPendingClipCount] = useState(0);
   const voiceEngineRef = useRef(voiceEngine);
   useEffect(() => { voiceEngineRef.current = voiceEngine; }, [voiceEngine]);
 
@@ -333,9 +336,10 @@ export function App() {
       }).then((aiResult) => {
         if (!aiResult) return;
         const sourceLabel = aiResult.model?.toLowerCase().startsWith('gemma') ? 'Gemma' : 'Gemini';
+        const separatedText = aiResult.text ? separateHinglishWords(aiResult.text) : originalText;
         const patch = {
           emotion: aiResult.emotion,
-          text: aiResult.text || originalText,
+          text: separatedText || originalText,
           autoDetected: true,
           emotionSource: sourceLabel
         };
@@ -503,9 +507,9 @@ export function App() {
 
   const smartCaptureRef = useRef(null);
 
-  const handleTurnAudio = useCallback(async ({ audioBase64, mimeType, durationMs }) => {
+  const handleTurnAudio = useCallback(async ({ audioBase64, mimeType, durationMs }, isRetry = false) => {
     const scene = activeSceneRef.current;
-    if (!scene) return;
+    if (!scene) return false;
 
     const speakersList = (scene.speakers || []).map((s, idx) => ({
       slot: idx + 1,
@@ -516,7 +520,7 @@ export function App() {
     const voiceRefs = [];
     for (const s of speakersList) {
       const refClip = voiceRefsRef.current[s.id];
-      if (refClip && voiceRefs.length < 4) {
+      if (refClip && voiceRefs.length < 3) {
         voiceRefs.push({
           slot: s.slot,
           name: s.name,
@@ -548,15 +552,32 @@ export function App() {
         smartCaptureRef.current?.stop();
         setVoiceEngine('browser');
         showToast('AI voice ID unavailable — switched to browser dictation. Tap mic again.');
-      } else if (result.reason === 'rate_limited') {
-        showToast('AI audio quota busy — wait a moment and speak again.');
-      } else {
+        return false;
+      }
+
+      if (result.retryable && !isRetry) {
+        pendingClipsRef.current = [
+          ...pendingClipsRef.current.slice(-9),
+          {
+            id: `clip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            audioBase64,
+            mimeType,
+            durationMs
+          }
+        ];
+        setPendingClipCount(pendingClipsRef.current.length);
+        showToast(
+          result.reason === 'offline'
+            ? 'Offline — audio saved locally. Will send when signal returns.'
+            : 'Weak signal — audio saved to retry queue.'
+        );
+      } else if (!isRetry) {
         showToast('Could not transcribe that clip — please repeat.');
       }
-      return;
+      return false;
     }
 
-    if (!result.turns || result.turns.length === 0) return;
+    if (!result.turns || result.turns.length === 0) return true;
 
     const sourceLabel = result.model?.toLowerCase().startsWith('gemma') ? 'Gemma' : 'Gemini';
     const workingSpeakers = [...(scene.speakers || [])];
@@ -567,12 +588,13 @@ export function App() {
     let lastTurnConfidence = 0.85;
 
     for (const turn of result.turns) {
+      const cleanedText = separateHinglishWords(turn.text);
       if (
         result.turns.length === 1 &&
-        (isVoiceBackspaceCommand(turn.text) || isVoiceBackspaceCommand(turn.devanagari))
+        (isVoiceBackspaceCommand(cleanedText) || isVoiceBackspaceCommand(turn.devanagari))
       ) {
         handleUndoLastLine();
-        return;
+        return true;
       }
 
       const targetSlot = Math.max(1, Math.min(8, Number(turn.speakerSlot) || 1));
@@ -594,7 +616,7 @@ export function App() {
         speakerId: speaker.id,
         speakerName: speaker.name,
         emotion: lineEmotion,
-        text: turn.text,
+        text: cleanedText,
         devanagari: turn.devanagari || '',
         autoDetected: requestedEmotion === 'auto',
         emotionSource: requestedEmotion === 'auto' ? sourceLabel : 'manual'
@@ -607,7 +629,7 @@ export function App() {
       addHistoryItem(`${line.speakerName}: ${line.text}`);
     }
 
-    if (newLines.length === 0) return;
+    if (newLines.length === 0) return true;
 
     updateActiveScene((prev) => ({
       ...prev,
@@ -633,14 +655,15 @@ export function App() {
       });
     }
 
-    // Automatically enroll clean single-speaker clips in session memory for future voice matching
+    // Automatically enroll compact single-speaker clips (<= 120KB base64) to keep uploads fast on weak data
     if (
       result.turns.length === 1 &&
       lastSpeaker &&
       !voiceRefsRef.current[lastSpeaker.id] &&
       durationMs >= 1000 &&
-      audioBase64.length <= 500_000 &&
-      Object.keys(voiceRefsRef.current).length < 4
+      durationMs <= 8000 &&
+      audioBase64.length <= 120_000 &&
+      Object.keys(voiceRefsRef.current).length < 3
     ) {
       voiceRefsRef.current[lastSpeaker.id] = { audioBase64, mimeType, durationMs };
       const count = Object.keys(voiceRefsRef.current).length;
@@ -651,7 +674,60 @@ export function App() {
           : `Learned ${lastSpeaker.name}'s voice.`
       );
     }
+
+    // Connection succeeded — flush any queued weak-internet clips behind it
+    if (!isRetry && pendingClipsRef.current.length > 0) {
+      setTimeout(() => flushPendingClipsRef.current?.(), 300);
+    }
+
+    return true;
   }, [addHistoryItem, handleUndoLastLine, showToast, updateActiveScene]);
+
+  const flushPendingClipsRef = useRef(null);
+  const handleRetryPending = useCallback(async () => {
+    if (flushingQueueRef.current || pendingClipsRef.current.length === 0) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('Still offline — reconnect to send queued audio.');
+      return;
+    }
+    flushingQueueRef.current = true;
+    const queued = [...pendingClipsRef.current];
+    const remaining = [];
+    let flushedCount = 0;
+
+    for (let i = 0; i < queued.length; i++) {
+      const clip = queued[i];
+      const ok = await handleTurnAudio(clip, true);
+      if (ok) {
+        flushedCount++;
+      } else {
+        remaining.push(clip, ...queued.slice(i + 1));
+        break;
+      }
+    }
+
+    pendingClipsRef.current = remaining;
+    setPendingClipCount(remaining.length);
+    flushingQueueRef.current = false;
+
+    if (flushedCount > 0) {
+      showToast(`Recovered ${flushedCount} queued ${flushedCount === 1 ? 'line' : 'lines'}!`);
+    } else if (remaining.length > 0) {
+      showToast('Signal still weak — queued audio kept safe.');
+    }
+  }, [handleTurnAudio, showToast]);
+  flushPendingClipsRef.current = handleRetryPending;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      if (pendingClipsRef.current.length > 0) {
+        flushPendingClipsRef.current?.();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
 
   const smartCapture = useSmartVoiceCapture({
     soundEnabled,
@@ -867,6 +943,8 @@ export function App() {
               voiceEngine={useSmartMic ? 'ai' : 'browser'}
               enrolledVoiceCount={enrolledVoiceCount}
               onResetVoices={handleResetVoices}
+              pendingClipCount={pendingClipCount}
+              onRetryPending={handleRetryPending}
               onToggleListening={activeToggleListening}
               interimHinglish={interimHinglish}
               interimDevanagari={interimDevanagari}

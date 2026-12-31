@@ -1,11 +1,20 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { playStartSound, playStopSound } from '../utils/audio';
 
-const SILENCE_HANGOVER_MS = 1150;
-const MAX_SEGMENT_MS = 18000;
+const SILENCE_HANGOVER_MS = 1100;
+const MAX_SEGMENT_MS = 12000;
 const MIN_SPEECH_MS = 220;
 const IDLE_ROLLOVER_MS = 4500;
-const AUDIO_BITRATE = 24000;
+
+function getAdaptiveBitrate() {
+  if (typeof navigator === 'undefined') return 16000;
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!conn) return 16000;
+  if (conn.saveData || conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g') {
+    return 12000;
+  }
+  return 16000;
+}
 
 function pickAudioMimeType() {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -160,11 +169,12 @@ export function useSmartVoiceCapture({
     if (!activeRef.current || !streamRef.current) return;
 
     const chosenMime = mimeTypeRef.current;
+    const bitrate = getAdaptiveBitrate();
     let recorder;
     try {
       const options = chosenMime
-        ? { mimeType: chosenMime, audioBitsPerSecond: AUDIO_BITRATE }
-        : { audioBitsPerSecond: AUDIO_BITRATE };
+        ? { mimeType: chosenMime, audioBitsPerSecond: bitrate }
+        : { audioBitsPerSecond: bitrate };
       recorder = new MediaRecorder(streamRef.current, options);
     } catch {
       try {
@@ -218,7 +228,7 @@ export function useSmartVoiceCapture({
       }
 
       const blob = new Blob(capturedChunks, { type: rawMime });
-      if (blob.size < 600) return;
+      if (blob.size < 450) return;
 
       pendingCountRef.current += 1;
       setIsProcessing(true);
@@ -255,6 +265,9 @@ export function useSmartVoiceCapture({
     const rec = recorderRef.current;
     if (rec && rec.state !== 'inactive') {
       try {
+        if (!discard && rec.state === 'recording' && typeof rec.requestData === 'function') {
+          rec.requestData();
+        }
         rec.stop();
       } catch {
         if (activeRef.current && !stopAfterFlushRef.current) {
@@ -297,6 +310,7 @@ export function useSmartVoiceCapture({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true

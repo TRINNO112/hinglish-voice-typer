@@ -4,6 +4,7 @@ import {
   getWordAlignments,
   isVoiceBackspaceCommand,
   popLastWord,
+  separateHinglishWords,
   transliterateDevanagariWord
 } from './src/utils/transliterate.js';
 import { detectEmotion } from './src/utils/emotionDetector.js';
@@ -200,4 +201,37 @@ assert.equal(actionBeat.emotion, 'action');
 console.log('✅ PASS: Narrative action beat (dono chup ho jaate hain -> action, not angry)');
 passed++;
 
-console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 14} passed`);
+// Automatic English / Hindi word separation
+const mixedScript = devanagariToHinglish('callकरो meetingमें 10बजे broतुम');
+assert.equal(mixedScript, 'call karo meeting mein 10 baje bro tum', `Mixed script failed: ${mixedScript}`);
+console.log('✅ PASS: Mixed Latin/Digit/Devanagari boundaries separated');
+passed++;
+
+const gluedDevanagari = devanagariToHinglish('व्हाट्सएपपर ऑफिसमें कॉलकरो होगया कररहा देदिया समझगया पताचला');
+assert.equal(
+  gluedDevanagari,
+  'whatsapp par office mein call karo ho gaya kar raha de diya samajh gaya pata chala',
+  `Glued Devanagari failed: ${gluedDevanagari}`
+);
+console.log('✅ PASS: Glued Devanagari English+Hindi and fused verbs separated');
+passed++;
+
+const gluedRoman = separateHinglishWords('officemein callkaro whatsapppar sendkardo sorryyaar hogaya karraha');
+assert.equal(
+  gluedRoman,
+  'office mein call karo whatsapp par send kar do sorry yaar ho gaya kar raha',
+  `Glued Roman failed: ${gluedRoman}`
+);
+console.log('✅ PASS: Glued Romanized English+Hindi separated');
+passed++;
+
+const protectedEnglish = separateHinglishWords('phone online welcome someone profile screenplay storytelling morning home close please');
+assert.equal(
+  protectedEnglish,
+  'phone online welcome someone profile screenplay storytelling morning home close please',
+  `Protected words wrongly split: ${protectedEnglish}`
+);
+console.log('✅ PASS: Valid English words preserved without false splits');
+passed++;
+
+console.log(`\nFinal Test Results: ${passed}/${exactCases.length + 18} passed`);

@@ -58,6 +58,8 @@ export function StoryMode({
   voiceEngine = 'ai',
   enrolledVoiceCount = 0,
   onResetVoices = null,
+  pendingClipCount = 0,
+  onRetryPending = null,
   onToggleListening,
   interimHinglish,
   interimDevanagari,
@@ -516,6 +518,16 @@ export function StoryMode({
                 : 'Auto tone'
               : `Locked · ${activeEmotionMeta?.label}`}
           </span>
+          {pendingClipCount > 0 && onRetryPending && (
+            <button
+              type="button"
+              className="text-action-btn"
+              onClick={onRetryPending}
+              title="Retry sending queued audio clips"
+            >
+              Retry {pendingClipCount} queued
+            </button>
+          )}
           {enrolledVoiceCount > 0 && onResetVoices && (
             <button
               type="button"

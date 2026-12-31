@@ -3,6 +3,12 @@
  * Converts Devanagari ASR speech output directly into natural, colloquial Romanized Hinglish.
  */
 import LEXICON_5000 from './lexicon-5000.js';
+import {
+  splitScriptBoundaries,
+  splitGluedDevanagariToken,
+  separateHinglishWords
+} from './wordSeparator.js';
+export { separateHinglishWords };
 
 // 1. High-Frequency Colloquial Dictionary (Direct exact word match overrides)
 const DEFAULT_HINGLISH_DICTIONARY = {
@@ -425,10 +431,13 @@ export function devanagariToHinglish(text, customDict = {}) {
     normalized = normalized.replace(pattern, replace);
   }
 
+  // Separate Latin <-> Devanagari and digit <-> Devanagari boundaries before tokenizing
+  normalized = splitScriptBoundaries(normalized);
+
   // Split into tokens preserving whitespaces and punctuation (including Devanagari danda)
   const tokens = normalized.split(/(\s+|[.,!?;:।॥"'()[\]{}]+)/);
 
-  return tokens.map(token => {
+  const transliterated = tokens.map(token => {
     if (!token || /^\s+$/.test(token)) {
       return token;
     }
@@ -437,11 +446,29 @@ export function devanagariToHinglish(text, customDict = {}) {
     }
     // If token has Devanagari characters
     if (/[\u0900-\u097F]/.test(token)) {
+      const leadingMatch = token.match(/^([.,/#!$%^&*;:{}=\-_`~()[\]"'“”‘’।॥]+)/);
+      const trailingMatch = token.match(/([.,/#!$%^&*;:{}=\-_`~()[\]"'“”‘’।॥]+)$/);
+      const leading = leadingMatch ? leadingMatch[0] : '';
+      const trailing = trailingMatch && trailingMatch[0].length < token.length ? trailingMatch[0] : '';
+      const core = token.replace(PUNCT_EDGE_RE, '').normalize('NFC');
+      if (core) {
+        const splitDevanagari = splitGluedDevanagariToken(core, DEFAULT_HINGLISH_DICTIONARY, customDict);
+        if (splitDevanagari.includes(' ')) {
+          const normTrail = trailing.replace(/॥/g, '.').replace(/।/g, '.');
+          const joined = splitDevanagari
+            .split(' ')
+            .map(part => transliterateDevanagariWord(part, customDict))
+            .join(' ');
+          return leading + joined + normTrail;
+        }
+      }
       return transliterateDevanagariWord(token, customDict);
     }
     // Already Latin / English word
     return token;
   }).join('');
+
+  return separateHinglishWords(transliterated, DEFAULT_HINGLISH_DICTIONARY);
 }
 
 /**

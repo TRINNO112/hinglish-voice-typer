@@ -19,11 +19,11 @@ const DEFAULT_AUDIO_CHAIN = [
   'gemini-3.1-flash-lite'
 ];
 
-const PER_MODEL_TIMEOUT_MS = 4800;
-const TOTAL_BUDGET_MS = 8800;
+const PER_MODEL_TIMEOUT_MS = 6500;
+const TOTAL_BUDGET_MS = 9200;
 const MAX_CLIP_BASE64_LEN = 3_500_000;
-const MAX_REF_BASE64_LEN = 550_000;
-const MAX_REFS = 4;
+const MAX_REF_BASE64_LEN = 180_000;
+const MAX_REFS = 3;
 
 function jsonResponse(statusCode, payload) {
   return {
@@ -88,7 +88,7 @@ async function tryAudioModel({ model, apiKey, parts, timeoutMs }) {
         contents: [{ role: 'user', parts }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 700,
+          maxOutputTokens: 2048,
           responseMimeType: 'application/json'
         }
       })
@@ -99,6 +99,7 @@ async function tryAudioModel({ model, apiKey, parts, timeoutMs }) {
     if (!res.ok) {
       return {
         ok: false,
+        status: res.status,
         fatalAuth: res.status === 401 || res.status === 403,
         reason: res.status === 429 ? 'rate_limited' : `upstream_${res.status}`
       };
@@ -112,7 +113,7 @@ async function tryAudioModel({ model, apiKey, parts, timeoutMs }) {
       .join('\n');
     const parsed = parseJsonObject(rawText);
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.turns)) {
-      return { ok: false, fatalAuth: false, reason: 'invalid_output' };
+      return { ok: false, status: 200, fatalAuth: false, reason: 'invalid_output' };
     }
 
     return { ok: true, parsed };
@@ -120,6 +121,7 @@ async function tryAudioModel({ model, apiKey, parts, timeoutMs }) {
     clearTimeout(timer);
     return {
       ok: false,
+      status: 0,
       fatalAuth: false,
       reason: err?.name === 'AbortError' ? 'timeout' : 'network_error'
     };
@@ -211,56 +213,78 @@ export async function handler(event) {
   const enrolledSlots = new Set(voiceRefs.map((r) => r.slot));
   const nextFreeSlot = Math.min(8, Math.max(0, ...enrolledSlots) + 1);
 
-  const instruction = [
-    'You are a real-time speech transcriber, speaker diarizer, and screenplay emotion detector for a two-author Hinglish (Romanized Hindi) story enactment studio.',
-    'Listen carefully to the NEW RECORDING audio below (and compare vocal timbre, pitch, resonance, and accent against any enrolled speaker reference voice samples).',
-    'Return ONLY a JSON object with this exact shape:',
-    '{ "turns": [ { "speakerSlot": 1, "isNewVoice": false, "emotion": "neutral", "text": "...", "devanagari": "...", "confidence": 0.9 } ] }',
-    '',
-    'Strict rules:',
-    '1. SILENCE / NOISE: If there is NO clear human speech (only silence, breath, mic bump, or background noise), return { "turns": [] }. Never hallucinate words.',
-    '2. LANGUAGE & SCRIPT: Write "text" in natural colloquial Romanized Hindi (Latin script) matching EXACTLY what was spoken. Do NOT translate Hindi into English! Preserve English loanwords (e.g., author, script, scene, character, phone, meeting, call, bro, sorry) and names naturally. Add realistic screenplay punctuation (., ?, ?!, !, ...). If emotion is "action", omit brackets []. Put Hindi Devanagari script in "devanagari" (or "" if pure English).',
-    `3. SPEAKER IDENTIFICATION (NO MANUAL SWITCHING): Known cast slots: ${rosterText}.`,
-    voiceRefs.length > 0
-      ? `   Compare the speaker voice(s) in NEW RECORDING against the ${voiceRefs.length} reference voice clip(s) provided below. If a voice clearly matches an enrolled speaker's voice, use that speakerSlot and set "isNewVoice": false. If a voice sounds clearly DIFFERENT from all enrolled reference clips (e.g., a second actor/brother/friend speaking), assign slot ${nextFreeSlot} (or next unused slot up to 8) and set "isNewVoice": true. If multiple people speak in the NEW RECORDING, split chronologically into separate objects in "turns".`
-      : '   No reference voices are enrolled yet. Assign the first speaker voice to speakerSlot 1 (isNewVoice: true). If a clearly DIFFERENT second voice speaks later inside the SAME recording, assign speakerSlot 2 (isNewVoice: true), and so on.',
-    '4. EMOTION: Allowed values are ["neutral","happy","angry","sad","whisper","excited","shocked","laughing","sarcastic","nervous","tender","action"]. Infer emotion from ACTUAL VOCAL TONE (pitch, loudness, trembling, laughter, sigh, whispering, sarcasm) + spoken words + scene context. Use "action" for third-person stage narration (e.g., "dono ek pal ke liye chup ho jaate hain").',
-    contextLines.length ? `Recent scene lines:\n${contextLines.join('\n')}` : 'Recent scene lines: (start of scene)'
-  ].join('\n');
+  const buildParts = (refsToUse) => {
+    const instruction = [
+      'You are a real-time speech transcriber, speaker diarizer, and screenplay emotion detector for a two-author Hinglish (Romanized Hindi) story enactment studio.',
+      'Listen carefully to the NEW RECORDING audio below (and compare vocal timbre, pitch, resonance, and accent against any enrolled speaker reference voice samples).',
+      'Return ONLY a JSON object with this exact shape:',
+      '{ "turns": [ { "speakerSlot": 1, "isNewVoice": false, "emotion": "neutral", "text": "...", "devanagari": "...", "confidence": 0.9 } ] }',
+      '',
+      'Strict rules:',
+      '1. SILENCE / NOISE: If there is NO clear human speech (only silence, breath, mic bump, or background noise), return { "turns": [] }. Never hallucinate words.',
+      '2. LANGUAGE & SCRIPT: Write "text" in natural colloquial Romanized Hindi (Latin script) matching EXACTLY what was spoken. Do NOT translate Hindi into English! Preserve English words with standard English spelling (e.g., author, script, scene, character, phone, meeting, call, bro, sorry). Put Hindi Devanagari script in "devanagari" (or "" if pure English).',
+      '3. WORD SEPARATION: Always keep English words and Hindi words strictly separated with single spaces (e.g. "office mein", "call karo", "whatsapp par", "ho gaya", "kar raha", "de diya", "pata chala" — NEVER combine them like "officemein", "callkaro", "hogaya"). Add realistic screenplay punctuation (., ?, ?!, !, ...). If emotion is "action", omit brackets [].',
+      `4. SPEAKER IDENTIFICATION (NO MANUAL SWITCHING): Known cast slots: ${rosterText}.`,
+      refsToUse.length > 0
+        ? `   Compare the speaker voice(s) in NEW RECORDING against the ${refsToUse.length} reference voice clip(s) provided below. If a voice clearly matches an enrolled speaker's voice, use that speakerSlot and set "isNewVoice": false. If a voice sounds clearly DIFFERENT from all enrolled reference clips (e.g., a second actor/brother/friend speaking), assign slot ${nextFreeSlot} (or next unused slot up to 8) and set "isNewVoice": true. If multiple people speak in the NEW RECORDING, split chronologically into separate objects in "turns".`
+        : '   No reference voices are enrolled yet. Assign the first speaker voice to speakerSlot 1 (isNewVoice: true). If a clearly DIFFERENT second voice speaks later inside the SAME recording, assign speakerSlot 2 (isNewVoice: true), and so on.',
+      '5. EMOTION: Allowed values are ["neutral","happy","angry","sad","whisper","excited","shocked","laughing","sarcastic","nervous","tender","action"]. Infer emotion from ACTUAL VOCAL TONE (pitch, loudness, trembling, laughter, sigh, whispering, sarcasm) + spoken words + scene context. Use "action" for third-person stage narration (e.g., "dono ek pal ke liye chup ho jaate hain").',
+      contextLines.length ? `Recent scene lines:\n${contextLines.join('\n')}` : 'Recent scene lines: (start of scene)'
+    ].join('\n');
 
-  const parts = [{ text: instruction }];
-  for (const ref of voiceRefs) {
-    parts.push({ text: `Reference voice sample for speakerSlot ${ref.slot} ("${ref.name}"):` });
-    parts.push({
+    const built = [{ text: instruction }];
+    for (const ref of refsToUse) {
+      built.push({ text: `Reference voice sample for speakerSlot ${ref.slot} ("${ref.name}"):` });
+      built.push({
+        inlineData: {
+          mimeType: ref.mimeType,
+          data: ref.audioBase64
+        }
+      });
+    }
+    built.push({ text: 'NEW RECORDING to transcribe, identify speaker(s), and detect emotion:' });
+    built.push({
       inlineData: {
-        mimeType: ref.mimeType,
-        data: ref.audioBase64
+        mimeType,
+        data: audioBase64
       }
     });
-  }
-  parts.push({ text: 'NEW RECORDING to transcribe, identify speaker(s), and detect emotion:' });
-  parts.push({
-    inlineData: {
-      mimeType,
-      data: audioBase64
-    }
-  });
+    return built;
+  };
 
   const models = buildAudioModelChain();
   const deadline = Date.now() + TOTAL_BUDGET_MS;
   let lastReason = 'fallback';
+  const fullParts = buildParts(voiceRefs);
+  const slimParts = voiceRefs.length > 0 ? buildParts([]) : fullParts;
 
   for (let i = 0; i < models.length; i++) {
     const remaining = deadline - Date.now();
     if (remaining < 1200) break;
 
     const model = models[i];
-    const result = await tryAudioModel({
+    let result = await tryAudioModel({
       model,
       apiKey,
-      parts,
+      parts: fullParts,
       timeoutMs: Math.min(PER_MODEL_TIMEOUT_MS, remaining)
     });
+
+    // If a reference clip caused a 400 codec error or timed out, retry cleanly with ONLY the new clip
+    if (
+      !result.ok &&
+      !result.fatalAuth &&
+      voiceRefs.length > 0 &&
+      (result.status === 400 || result.reason === 'timeout') &&
+      deadline - Date.now() >= 1500
+    ) {
+      result = await tryAudioModel({
+        model,
+        apiKey,
+        parts: slimParts,
+        timeoutMs: Math.min(PER_MODEL_TIMEOUT_MS, deadline - Date.now())
+      });
+    }
 
     if (result.ok) {
       const turns = sanitizeTurns(result.parsed.turns);

@@ -317,10 +317,44 @@ export async function refineLineWithGemini({
   }
 }
 
+const RETRYABLE_AUDIO_REASONS = new Set([
+  'network_error',
+  'timeout',
+  'rate_limited',
+  'http_500',
+  'http_502',
+  'http_503',
+  'http_504',
+  'upstream_500',
+  'upstream_502',
+  'upstream_503',
+  'upstream_504',
+  'invalid_output'
+]);
+
+function isSlowConnection() {
+  if (typeof navigator === 'undefined') return false;
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  return Boolean(
+    conn && (
+      conn.saveData ||
+      conn.effectiveType === 'slow-2g' ||
+      conn.effectiveType === '2g' ||
+      conn.effectiveType === '3g'
+    )
+  );
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Transcribes a single audio turn via /.netlify/functions/transcribe-audio,
  * matching speaker voices against enrolled reference clips so Author 1 / Author 2+
  * are identified automatically without manual switching.
+ * Hardened for weak internet: per-attempt timeout, exponential retry, and final
+ * slim retry omitting reference clips to minimize upload payload.
  */
 export async function transcribeAudioWithGemini({
   audioBase64,
@@ -330,41 +364,86 @@ export async function transcribeAudioWithGemini({
   contextLines = []
 }) {
   if (typeof window === 'undefined' || !audioBase64) {
-    return { available: false, reason: 'invalid_input' };
+    return { available: false, reason: 'invalid_input', retryable: false };
   }
 
-  try {
-    const res = await fetch('/.netlify/functions/transcribe-audio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        audioBase64,
-        mimeType,
-        speakers,
-        voiceRefs,
-        contextLines: contextLines.slice(-4)
-      })
-    });
-
-    if (res.status === 404 || res.status === 405) {
-      return { available: false, reason: 'endpoint_unavailable' };
-    }
-    if (!res.ok) {
-      return { available: false, reason: `http_${res.status}` };
-    }
-
-    const data = await res.json();
-    if (!data?.available) {
-      return { available: false, reason: data?.reason || 'unavailable' };
-    }
-
-    return {
-      available: true,
-      model: data.model || 'gemini-3.5-flash-lite',
-      fallbackUsed: Boolean(data.fallbackUsed),
-      turns: Array.isArray(data.turns) ? data.turns : []
-    };
-  } catch {
-    return { available: false, reason: 'network_error' };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { available: false, reason: 'offline', retryable: true };
   }
+
+  const slow = isSlowConnection();
+  const maxAttempts = 3;
+  const attemptTimeoutMs = slow ? 18000 : 14000;
+  let lastReason = 'network_error';
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    // On final retry (or weak connection retry), send ONLY the new clip to cut upload size dramatically
+    const useRefs = attempt === maxAttempts - 1 ? [] : slow ? voiceRefs.slice(0, 1) : voiceRefs.slice(0, 3);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
+
+    try {
+      const res = await fetch('/.netlify/functions/transcribe-audio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          audioBase64,
+          mimeType,
+          speakers,
+          voiceRefs: useRefs,
+          contextLines: contextLines.slice(-4)
+        })
+      });
+      clearTimeout(timer);
+
+      if (res.status === 404 || res.status === 405) {
+        return { available: false, reason: 'endpoint_unavailable', retryable: false };
+      }
+
+      if (!res.ok) {
+        lastReason = `http_${res.status}`;
+        const retryable = RETRYABLE_AUDIO_REASONS.has(lastReason);
+        if (retryable && attempt < maxAttempts - 1) {
+          await sleep(800 * (attempt + 1));
+          continue;
+        }
+        return { available: false, reason: lastReason, retryable };
+      }
+
+      const data = await res.json();
+      if (!data?.available) {
+        lastReason = data?.reason || 'unavailable';
+        const retryable = RETRYABLE_AUDIO_REASONS.has(lastReason);
+        if (retryable && attempt < maxAttempts - 1) {
+          await sleep(800 * (attempt + 1));
+          continue;
+        }
+        return { available: false, reason: lastReason, retryable };
+      }
+
+      return {
+        available: true,
+        model: data.model || 'gemini-3.5-flash-lite',
+        fallbackUsed: Boolean(data.fallbackUsed),
+        turns: Array.isArray(data.turns) ? data.turns : []
+      };
+    } catch (err) {
+      clearTimeout(timer);
+      lastReason = err?.name === 'AbortError' ? 'timeout' : 'network_error';
+      if (attempt < maxAttempts - 1) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          return { available: false, reason: 'offline', retryable: true };
+        }
+        await sleep(800 * (attempt + 1));
+        continue;
+      }
+    }
+  }
+
+  return {
+    available: false,
+    reason: lastReason,
+    retryable: true
+  };
 }
