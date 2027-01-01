@@ -831,7 +831,7 @@ export function StoryMode({
             className={`dock-mic-btn ${isListening ? 'listening' : ''} ${isSpeaking ? 'speaking' : ''} ${isProcessing ? 'processing' : ''}`}
             style={{ '--mic-level': micLevel }}
             aria-pressed={isListening}
-            aria-label={isListening ? 'Stop recording' : voiceEngine === 'ai' ? 'Start automatic multi-speaker recording' : `Speak as ${activeSpeaker?.name || 'Author 1'}`}
+            aria-label={isListening ? 'Stop recording' : voiceEngine === 'live' ? 'Start continuous live transcription' : voiceEngine === 'ai' ? 'Start automatic multi-speaker recording' : `Speak as ${activeSpeaker?.name || 'Author 1'}`}
             title={isListening ? 'Stop (Spacebar)' : 'Speak (Spacebar)'}
             disabled={!speechSupported}
           >
@@ -844,16 +844,24 @@ export function StoryMode({
                 <span className="dot" aria-hidden="true" />
                 <span>
                   {isProcessing
-                    ? 'Identifying voice & tone…'
+                    ? voiceEngine === 'live'
+                      ? 'Reconnecting… (audio buffered)'
+                      : 'Identifying voice & tone…'
                     : isListening && isSpeaking
-                      ? 'Hearing voice…'
+                      ? voiceEngine === 'live'
+                        ? 'Live · hearing voice…'
+                        : 'Hearing voice…'
                       : isListening
-                        ? voiceEngine === 'ai'
-                          ? 'Listening · auto speaker ID'
-                          : `${activeSpeaker?.name || 'Author 1'} · listening…`
-                        : voiceEngine === 'ai'
-                          ? `${enrolledVoiceCount > 0 ? `${enrolledVoiceCount} ${enrolledVoiceCount === 1 ? 'voice' : 'voices'} learned` : 'Auto speaker ID'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`
-                          : `${activeSpeaker?.name || 'Author 1'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`}
+                        ? voiceEngine === 'live'
+                          ? 'Live stream · nonstop auto ID'
+                          : voiceEngine === 'ai'
+                            ? 'Listening · auto speaker ID'
+                            : `${activeSpeaker?.name || 'Author 1'} · listening…`
+                        : voiceEngine === 'live'
+                          ? `${enrolledVoiceCount > 0 ? `${enrolledVoiceCount} ${enrolledVoiceCount === 1 ? 'voice' : 'voices'} learned` : 'Live stream ready'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`
+                          : voiceEngine === 'ai'
+                            ? `${enrolledVoiceCount > 0 ? `${enrolledVoiceCount} ${enrolledVoiceCount === 1 ? 'voice' : 'voices'} learned` : 'Auto speaker ID'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`
+                            : `${activeSpeaker?.name || 'Author 1'} · ${isAutoEmotion ? 'auto tone' : activeEmotionMeta?.label?.toLowerCase()}`}
                 </span>
               </div>
               <label htmlFor="manual-line-input" className="sr-only">Type or paste dialogue in Hindi or Hinglish</label>

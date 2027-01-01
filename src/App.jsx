@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useHinglishSpeech } from './hooks/useHinglishSpeech';
 import { useStoryRoom } from './hooks/useStoryRoom';
 import { useSmartVoiceCapture } from './hooks/useSmartVoiceCapture';
+import { useGeminiLiveTranscribe } from './hooks/useGeminiLiveTranscribe';
 import { Header } from './components/Header';
 import { MicHero } from './components/MicHero';
 import { OutputGrid } from './components/OutputGrid';
@@ -261,10 +262,12 @@ export function App() {
     }
   }, [room, showToast]);
 
-  // 'ai' = single-stream MediaRecorder + Gemini automatic speaker ID (works in all browsers)
-  // 'browser' = SpeechRecognition fallback when offline or GEMINI_API_KEY is missing
-  const [voiceEngine, setVoiceEngine] = useState('ai');
+  // 'live' = continuous WebSocket streaming via gemini-transcribe-live-1 (zero pause, unlimited quota)
+  // 'ai' = fallback MediaRecorder + transcribe-audio chunking
+  // 'browser' = offline SpeechRecognition fallback
+  const [voiceEngine, setVoiceEngine] = useState('live');
   const voiceRefsRef = useRef({});
+  const liveTranscribeRef = useRef(null);
   const [enrolledVoiceCount, setEnrolledVoiceCount] = useState(0);
   const pendingClipsRef = useRef([]);
   const flushingQueueRef = useRef(false);
@@ -274,6 +277,7 @@ export function App() {
 
   const handleResetVoices = useCallback(() => {
     voiceRefsRef.current = {};
+    liveTranscribeRef.current?.resetVoices?.();
     setEnrolledVoiceCount(0);
     showToast('Cleared learned voices — next speaker becomes Author 1.');
   }, [showToast]);
@@ -729,6 +733,163 @@ export function App() {
     return () => window.removeEventListener('online', handleOnline);
   }, []);
 
+  const liveCustomVocabulary = useMemo(() => {
+    const terms = new Set(['BoloHinglish', 'Hinglish']);
+    for (const s of activeScene?.speakers || []) {
+      if (s?.name) terms.add(s.name);
+    }
+    for (const val of Object.values(customVocab || {})) {
+      if (val && typeof val === 'string') terms.add(val);
+    }
+    return Array.from(terms).slice(0, 120);
+  }, [activeScene?.speakers, customVocab]);
+
+  const handleLiveFinalTurn = useCallback(({ rawText, fingerprint, prosody }) => {
+    if (!rawText || !rawText.trim()) return;
+    const scene = activeSceneRef.current;
+    if (!scene) return;
+
+    const hasDevanagari = /[\u0900-\u097F]/.test(rawText);
+    const romanized = devanagariToHinglish(rawText, customVocab).trim();
+    if (!romanized) return;
+
+    if (isVoiceBackspaceCommand(romanized) || isVoiceBackspaceCommand(rawText)) {
+      handleUndoLastLine();
+      return;
+    }
+
+    const workingSpeakers = [...(scene.speakers || [])];
+    const match = liveTranscribeRef.current?.matchOrEnrollSpeaker(fingerprint, workingSpeakers) || {
+      slotIndex: 0,
+      enrolled: false,
+      isNew: false
+    };
+
+    let speakersChanged = false;
+    while (workingSpeakers.length <= match.slotIndex && workingSpeakers.length < 8) {
+      const nextIdx = workingSpeakers.length;
+      const newSpeaker = {
+        id: `role-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: `Author ${nextIdx + 1}`,
+        color: SPEAKER_PALETTE[nextIdx % SPEAKER_PALETTE.length]
+      };
+      workingSpeakers.push(newSpeaker);
+      speakersChanged = true;
+      if (match.pendingFingerprint) {
+        liveTranscribeRef.current?.registerSpeakerProfile(newSpeaker.id, match.pendingFingerprint);
+      }
+    }
+
+    const speaker = workingSpeakers[match.slotIndex] || workingSpeakers[0];
+    const requestedEmotion = activeEmotionRef.current || 'auto';
+    let lineEmotion = requestedEmotion;
+    let lineText = romanized;
+    let emotionSource = 'manual';
+
+    if (requestedEmotion === 'auto') {
+      const detected = detectEmotion(romanized, hasDevanagari ? rawText : '', prosody);
+      lineEmotion = detected.emotion;
+      lineText = detected.polishedText || romanized;
+      emotionSource = detected.source;
+      setLastDetection({
+        emotion: detected.emotion,
+        confidence: detected.confidence,
+        source: detected.source
+      });
+    }
+
+    const line = createDialogueLine({
+      speakerId: speaker?.id || 'author-1',
+      speakerName: speaker?.name || 'Author 1',
+      emotion: lineEmotion,
+      text: lineText,
+      devanagari: hasDevanagari ? rawText : '',
+      autoDetected: requestedEmotion === 'auto',
+      emotionSource
+    });
+
+    const contextLines = (scene.lines || [])
+      .slice(-4)
+      .map((l) => `${l.speakerName} (${l.emotion}): ${l.text}`);
+
+    updateActiveScene((prev) => ({
+      ...prev,
+      speakers: speakersChanged ? workingSpeakers : prev.speakers,
+      lines: [...prev.lines, line]
+    }));
+
+    if (speakersChanged) {
+      roomRef.current.broadcastEvent('SPEAKERS_SYNC', { speakers: workingSpeakers });
+    }
+    roomRef.current.broadcastEvent('LINE_ADD', { line });
+    addHistoryItem(`${line.speakerName}: ${line.text}`);
+
+    if (speaker?.id) setActiveSpeakerId(speaker.id);
+    if (match.isNew) {
+      const count = liveTranscribeRef.current?.enrolledVoiceCount || workingSpeakers.length;
+      setEnrolledVoiceCount((prev) => Math.max(prev, count, match.slotIndex + 1));
+    }
+
+    // Non-blocking AI polish (15,400/day free text quota) — never pauses continuous voice stream!
+    if (requestedEmotion === 'auto') {
+      const originalLineId = line.id;
+      const originalText = line.text;
+      refineLineWithGemini({
+        text: originalText,
+        devanagari: hasDevanagari ? rawText : '',
+        speakerName: line.speakerName,
+        prosody,
+        contextLines
+      }).then((aiResult) => {
+        if (!aiResult) return;
+        const sourceLabel = aiResult.model?.toLowerCase().startsWith('gemma') ? 'Gemma' : 'Gemini';
+        const separatedText = aiResult.text ? separateHinglishWords(aiResult.text) : originalText;
+        const patch = {
+          emotion: aiResult.emotion,
+          text: separatedText || originalText,
+          autoDetected: true,
+          emotionSource: sourceLabel
+        };
+        const currentLines = activeSceneRef.current?.lines || [];
+        const currentLine = currentLines.find((item) => item.id === originalLineId);
+        if (!currentLine || !currentLine.autoDetected || currentLine.text !== originalText) return;
+
+        updateActiveScene((prev) => ({
+          ...prev,
+          lines: prev.lines.map((item) =>
+            item.id === originalLineId && item.autoDetected && item.text === originalText
+              ? { ...item, ...patch }
+              : item
+          )
+        }));
+        if (currentLines[currentLines.length - 1]?.id === originalLineId) {
+          setLastDetection({
+            emotion: aiResult.emotion,
+            confidence: aiResult.confidence,
+            source: sourceLabel
+          });
+        }
+        roomRef.current.broadcastEvent('LINE_UPDATE', { lineId: originalLineId, patch });
+      });
+    }
+  }, [addHistoryItem, customVocab, handleUndoLastLine, updateActiveScene]);
+
+  const liveTranscribe = useGeminiLiveTranscribe({
+    soundEnabled,
+    customVocabulary: liveCustomVocabulary,
+    onFinalTurn: handleLiveFinalTurn,
+    onFallbackNeeded: (reason) => {
+      if (reason === 'missing_key' || reason === 'upstream_401' || reason === 'upstream_403') {
+        setVoiceEngine('browser');
+        showToast('Gemini key unavailable — switched to browser dictation.');
+      } else {
+        setVoiceEngine('ai');
+        showToast('Switched to clip-based AI voice mode (live stream unavailable).');
+      }
+    }
+  });
+  liveTranscribeRef.current = liveTranscribe;
+
   const smartCapture = useSmartVoiceCapture({
     soundEnabled,
     onTurnAudio: handleTurnAudio,
@@ -739,33 +900,63 @@ export function App() {
   });
   smartCaptureRef.current = smartCapture;
 
+  const useLiveMic = appMode === 'story' && !isCompact && voiceEngine === 'live';
   const useSmartMic = appMode === 'story' && !isCompact && voiceEngine === 'ai';
-  const activeIsListening = useSmartMic ? smartCapture.isListening : isListening;
-  const activeToggleListening = useSmartMic ? smartCapture.toggle : toggleListening;
-  const activeSpeechSupported = useSmartMic ? (smartCapture.supported || supported) : supported;
-  const activeErrorStatus = useSmartMic ? smartCapture.errorStatus : errorStatus;
+  const activeIsListening = useLiveMic
+    ? liveTranscribe.isListening
+    : useSmartMic
+      ? smartCapture.isListening
+      : isListening;
+  const activeToggleListening = useLiveMic
+    ? liveTranscribe.toggle
+    : useSmartMic
+      ? smartCapture.toggle
+      : toggleListening;
+  const activeSpeechSupported = useLiveMic
+    ? true
+    : useSmartMic
+      ? (smartCapture.supported || supported)
+      : supported;
+  const activeErrorStatus = useLiveMic
+    ? liveTranscribe.errorStatus
+    : useSmartMic
+      ? smartCapture.errorStatus
+      : errorStatus;
+  const activeLiveInterimHinglish = useMemo(() => {
+    if (!useLiveMic) return interimHinglish;
+    return liveTranscribe.interimText
+      ? devanagariToHinglish(liveTranscribe.interimText, customVocab)
+      : '';
+  }, [useLiveMic, liveTranscribe.interimText, interimHinglish, customVocab]);
+  const activeEnrolledCount = useLiveMic
+    ? liveTranscribe.enrolledVoiceCount
+    : enrolledVoiceCount;
 
   // Keep only ONE microphone engine active at a time so mobile browsers never lock the mic
   useEffect(() => {
-    if (!useSmartMic) {
-      smartCapture.stop();
-    } else if (isListening) {
-      stopListening();
-    }
-  }, [useSmartMic, isListening, smartCapture, stopListening]);
+    if (!useLiveMic) liveTranscribe.stop();
+    if (!useSmartMic) smartCapture.stop();
+    if ((useLiveMic || useSmartMic) && isListening) stopListening();
+  }, [useLiveMic, useSmartMic, isListening, liveTranscribe, smartCapture, stopListening]);
 
   // Broadcast live interim speech / voice activity to co-author when in a Story Room
   useEffect(() => {
     if (!room.isInRoom || appMode !== 'story') return;
     const speaker = activeScene?.speakers?.find((s) => s.id === activeSpeakerId);
-    const activeSpeaking = useSmartMic
-      ? smartCapture.isSpeaking || smartCapture.isProcessing
-      : Boolean(interimHinglish || isListening);
+    const activeSpeaking = useLiveMic
+      ? Boolean(activeLiveInterimHinglish || liveTranscribe.isSpeaking)
+      : useSmartMic
+        ? smartCapture.isSpeaking || smartCapture.isProcessing
+        : Boolean(interimHinglish || isListening);
     if (activeSpeaking) {
       room.broadcastEvent('LIVE_STATUS', {
         active: true,
-        speakerName: useSmartMic ? 'Voice detected' : (speaker?.name || 'Author 1'),
-        text: useSmartMic ? (smartCapture.isProcessing ? 'Transcribing…' : 'Speaking…') : interimHinglish
+        speakerName: useLiveMic ? 'Live stream' : useSmartMic ? 'Voice detected' : (speaker?.name || 'Author 1'),
+        text: useLiveMic
+          ? (activeLiveInterimHinglish || 'Speaking…')
+          : useSmartMic
+            ? (smartCapture.isProcessing ? 'Transcribing…' : 'Speaking…')
+            : interimHinglish
       });
     } else {
       room.broadcastEvent('LIVE_STATUS', { active: false });
@@ -773,7 +964,10 @@ export function App() {
   }, [
     room.isInRoom,
     appMode,
+    useLiveMic,
     useSmartMic,
+    activeLiveInterimHinglish,
+    liveTranscribe.isSpeaking,
     smartCapture.isSpeaking,
     smartCapture.isProcessing,
     isListening,
@@ -937,17 +1131,17 @@ export function App() {
               onDeleteLine={handleDeleteLine}
               onUndoLastLine={handleUndoLastLine}
               isListening={activeIsListening}
-              isSpeaking={useSmartMic ? smartCapture.isSpeaking : false}
-              isProcessing={useSmartMic ? smartCapture.isProcessing : false}
-              micLevel={useSmartMic ? smartCapture.micLevel : 0}
-              voiceEngine={useSmartMic ? 'ai' : 'browser'}
-              enrolledVoiceCount={enrolledVoiceCount}
+              isSpeaking={useLiveMic ? liveTranscribe.isSpeaking : useSmartMic ? smartCapture.isSpeaking : false}
+              isProcessing={useLiveMic ? liveTranscribe.isReconnecting : useSmartMic ? smartCapture.isProcessing : false}
+              micLevel={useLiveMic ? liveTranscribe.micLevel : useSmartMic ? smartCapture.micLevel : 0}
+              voiceEngine={useLiveMic ? 'live' : useSmartMic ? 'ai' : 'browser'}
+              enrolledVoiceCount={activeEnrolledCount}
               onResetVoices={handleResetVoices}
               pendingClipCount={pendingClipCount}
               onRetryPending={handleRetryPending}
               onToggleListening={activeToggleListening}
-              interimHinglish={interimHinglish}
-              interimDevanagari={interimDevanagari}
+              interimHinglish={activeLiveInterimHinglish}
+              interimDevanagari={useLiveMic ? liveTranscribe.interimText : interimDevanagari}
               customVocab={customVocab}
               speechSupported={activeSpeechSupported}
               room={room}
