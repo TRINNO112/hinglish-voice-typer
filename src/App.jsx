@@ -276,6 +276,9 @@ export function App() {
   useEffect(() => { voiceEngineRef.current = voiceEngine; }, [voiceEngine]);
 
   const handleResetVoices = useCallback(() => {
+    if (typeof window !== 'undefined' && !window.confirm('Forget all learned voice profiles and re-learn from the next speaker?')) {
+      return;
+    }
     voiceRefsRef.current = {};
     liveTranscribeRef.current?.resetVoices?.();
     setEnrolledVoiceCount(0);
@@ -1111,6 +1114,7 @@ export function App() {
             </div>
           )}
 
+          <main className="main-content">
           {appMode === 'story' ? (
             <StoryMode
               scenes={scenes}
@@ -1145,6 +1149,7 @@ export function App() {
               customVocab={customVocab}
               speechSupported={activeSpeechSupported}
               room={room}
+              theme={theme}
               onToast={showToast}
             />
           ) : (
@@ -1180,7 +1185,7 @@ export function App() {
               />
 
               <div className="tips-container">
-                <div className="tip-box highlight-box">
+                <div className="tip-box">
                   <div className="tip-title">30,700+ Words &amp; Loanwords</div>
                   <div>
                     Everyday English words spoken in Hindi (<em>call, meeting, office, check, link, screen, code, problem, please, thanks</em>) stay cleanly spelled in Latin script while core Hindi words like <code>ke</code>, <code>aayi</code>, and <code>ji</code> stay accurate.
@@ -1190,12 +1195,13 @@ export function App() {
                 <div className="tip-box">
                   <div className="tip-title">Voice &amp; Button Backspace</div>
                   <div>
-                    Say <code>&quot;Backspace&quot;</code> or <code>&quot;Hatao&quot;</code> or tap <strong>Backspace Word</strong> to remove the last word from both Romanized Hindi and Devanagari in real time.
+                    Say <code>&quot;Backspace&quot;</code> or <code>&quot;Hatao&quot;</code> or tap <strong>Undo Word</strong> to remove the last word from both Romanized Hindi and Devanagari in real time.
                   </div>
                 </div>
               </div>
             </>
           )}
+          </main>
         </div>
       )}
 

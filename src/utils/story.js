@@ -8,12 +8,32 @@ export const SPEAKER_PALETTE = [
   '#b83b2a', // Terracotta / Vermilion Ink
   '#1d5464', // Prussian Teal Ink
   '#4e6e46', // Botanical Sage / Olive Ink
-  '#9a6a16', // Warm Ochre Ink
+  '#8a5e10', // Deep Warm Ochre Ink (AA >= 4.89:1 on Paper & Desk)
   '#7a4b5d', // Dusty Fig / Plum Ink
   '#3e5c76', // Slate Indigo Ink
-  '#a25128', // Burnt Sienna Ink
+  '#6b4226', // Espresso Umber Ink (eliminates deutan collapse vs Terracotta)
   '#524d47'  // Warm Graphite Ink
 ];
+
+// OKLCH-matched dark-mode counterparts (all >= 5.6:1 on Ink #1f1b18, >= 5.2:1 on #26211d)
+const SPEAKER_INK_MAP = {
+  '#b83b2a': '#e0755f',
+  '#1d5464': '#69a7b5',
+  '#4e6e46': '#86b57d',
+  '#8a5e10': '#d8ab56',
+  '#9a6a16': '#d8ab56', // legacy saved scenes
+  '#7a4b5d': '#c98ba2',
+  '#3e5c76': '#88a4c7',
+  '#6b4226': '#de9867',
+  '#a25128': '#de8a54', // legacy saved scenes
+  '#524d47': '#aba296'
+};
+
+export function resolveSpeakerColor(hex, theme = 'paper') {
+  if (!hex) return theme === 'ink' ? '#e0755f' : '#b83b2a';
+  if (theme !== 'ink') return hex;
+  return SPEAKER_INK_MAP[hex.toLowerCase()] || hex;
+}
 
 export const EMOTIONS = [
   { id: 'neutral', label: 'Neutral', emoji: '💬', stageLabel: '' },

@@ -58,11 +58,18 @@ export function CustomVocabModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevFocus = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      prevFocus?.focus?.();
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -158,7 +165,7 @@ export function CustomVocabModal({
             <h3 id="vocab-modal-title">Custom Names &amp; Dictionary</h3>
             <span className="drawer-count">{entries.length} rules</span>
           </div>
-          <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close dictionary modal">
+          <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close dictionary modal" autoFocus>
             <X size={20} />
           </button>
         </div>
@@ -248,9 +255,9 @@ export function CustomVocabModal({
             <table className="vocab-table">
               <thead>
                 <tr>
-                  <th>Devanagari Word</th>
-                  <th>Your Spelling</th>
-                  <th>Action</th>
+                  <th scope="col">Devanagari Word</th>
+                  <th scope="col">Your Spelling</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>

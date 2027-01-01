@@ -95,7 +95,7 @@ const RULES = [
     patterns: [
       /^\[.*\]$/,
       /\b(dono|donon|teeno|sab)\b.*\b(chup(\s+ho)?|khamosh)\b/i,
-      /\b(chup\s+ho\s+jaat[aei]|chup\s+ho\s+gay[aei]|ek\s+pal\s+ke\s+liye|ek\s+second\s+ke\s+liye|darwaza\s+(khulta|band|khol)|andhera\s+(chha|ho)|piche\s+se\s+aawaz|aawaz\s+aati|mud\s+kar\s+dekh|fade\s+(in|out)|cut\s+to|camera\s+zoom|sannata|khamoshi\s+chha|thodi\s+der\s+baad|scene\s+change|lights?\s+(off|dim|on))\b/i,
+      /\b(chup\s+ho\s+jaat[aei]|chup\s+ho\s+gay[aei]|ek\s+pal\s+ke\s+liye|ek\s+second\s+ke\s+liye|darwaza\s+(khulta|band\s+(hota|ho\s+(jaat[aei]|gay[aei])|tha)|kholta)|andhera\s+(chha|ho)|piche\s+se\s+aawaz|aawaz\s+aati|mud\s+kar\s+dekh|fade\s+(in|out)|cut\s+to|camera\s+zoom|sannata|khamoshi\s+chha|thodi\s+der\s+baad|scene\s+change|lights?\s+(off|dim|on))\b/i,
       /(दोनों.*चुप|एक\s+पल\s+के\s+लिए|दरवाज़ा\s+(खुलता|बंद)|अंधेरा\s+छा|आवाज़\s+आती|सन्नाटा|खामोशी\s+छा|थोड़ी\s+देर\s+बाद)/
     ],
     weight: 3.4

@@ -69,18 +69,16 @@ export function Header({
           <span
             className={`brand-dot ${isListening ? 'listening' : ''}`}
             aria-hidden="true"
-            title={isListening ? 'Recording live' : undefined}
           />
         </div>
         <span className="brand-subtitle">Hinglish Story Studio</span>
       </div>
 
       <div className="header-controls">
-        <nav className="mode-switcher" role="tablist" aria-label="Workspace mode">
+        <nav className="mode-switcher" aria-label="Workspace mode">
           <button
             type="button"
-            role="tab"
-            aria-selected={appMode === 'story'}
+            aria-current={appMode === 'story' ? 'page' : undefined}
             className={`mode-tab ${appMode === 'story' ? 'active' : ''}`}
             onClick={() => setAppMode('story')}
           >
@@ -88,8 +86,7 @@ export function Header({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={appMode === 'typer'}
+            aria-current={appMode === 'typer' ? 'page' : undefined}
             className={`mode-tab ${appMode === 'typer' ? 'active' : ''}`}
             onClick={() => setAppMode('typer')}
           >
@@ -108,7 +105,7 @@ export function Header({
             aria-label={`Open utterance history (${historyCount} saved)`}
           >
             <History size={16} strokeWidth={1.75} />
-            {historyCount > 0 && <span className="btn-count-badge">{historyCount}</span>}
+            {historyCount > 0 && <span className="btn-count-badge" aria-hidden="true">{historyCount}</span>}
           </button>
 
           <button

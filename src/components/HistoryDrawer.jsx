@@ -15,11 +15,18 @@ export function HistoryDrawer({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevFocus = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      prevFocus?.focus?.();
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -57,7 +64,7 @@ export function HistoryDrawer({
             <h3 id="history-drawer-title">Utterance History</h3>
             <span className="drawer-count">{history.length} saved</span>
           </div>
-          <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close history drawer">
+          <button type="button" onClick={onClose} className="drawer-close-btn" aria-label="Close history drawer" autoFocus>
             <X size={20} />
           </button>
         </div>
@@ -78,7 +85,9 @@ export function HistoryDrawer({
           {history.length > 0 && (
             <button
               type="button"
-              onClick={onClearHistory}
+              onClick={() => {
+                if (window.confirm('Clear all saved history?')) onClearHistory();
+              }}
               className="btn-clear-history"
               title="Clear all history"
             >
@@ -132,7 +141,7 @@ export function HistoryDrawer({
                     onClick={() => onDeleteItem(item.id)}
                     className="history-btn delete"
                     title="Delete item"
-                    aria-label="Delete history item"
+                    aria-label={`Delete history item: ${item.text.slice(0, 32)}`}
                   >
                     <Trash2 size={14} />
                   </button>

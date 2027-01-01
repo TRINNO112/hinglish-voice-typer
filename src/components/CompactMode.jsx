@@ -111,7 +111,7 @@ export function CompactMode({
               title={isListening ? 'Stop listening (Spacebar)' : 'Start listening (Spacebar)'}
               id="win11-mic-button"
             >
-              <Mic size={25} color="#ffffff" strokeWidth={2.2} />
+              <Mic size={25} color="#161311" strokeWidth={2.2} />
             </button>
             {isListening && <div className="win11-mic-pulse-ring" aria-hidden="true" />}
           </div>

@@ -61,7 +61,7 @@ export function MicHero({
       </div>
 
       {interimHinglish && (
-        <div className="interim-floating-preview" aria-live="polite">
+        <div className="interim-floating-preview">
           <span className="interim-label">Live Dictation:</span>
           <span className="interim-stream">{interimHinglish} ...</span>
         </div>
